@@ -2,7 +2,7 @@
 
 A browser simulator of aiming and firing a 9 mm pistol at an indoor range. You steer the hands with the mouse, line up the sights and press the trigger until the shot breaks. An Xbox controller works too: the pistol's trigger moves as far as you pull RT.
 
-[Русская версия](README.ru.md)
+**[Open the range](https://alexeyw.github.io/range-sim/)**, or read this [in Russian](README.ru.md).
 
 ![Two shots from the full-size pistol and a magazine change](media/shot.webp)
 
@@ -47,7 +47,7 @@ The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Ru
 
 A computer with a mouse or a controller and a browser with WebGL 2, AVIF and hardware acceleration. Tested in Chrome on a Mac; Safari and Firefox are untested. There is nothing to steer it with on a phone.
 
-The first load is 21 MB. Another pistol adds 2 MB, the hammer-fired one 7 MB. On an M1 Pro a 1920 × 1080 frame takes 7 ms. When the graphics card cannot keep up, the game lowers the resolution by itself.
+The first load is 17 MB. Another pistol adds 2 MB, the hammer-fired one 7 MB. On an M1 Pro a 1920 × 1080 frame takes 7 ms. When the graphics card cannot keep up, the game lowers the resolution by itself.
 
 ## Run it yourself
 
