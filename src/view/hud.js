@@ -116,8 +116,8 @@ export class Hud {
     $('rounds').textContent = range.magazine;
     $('rounds-word').textContent = t('rounds', { n: range.magazine });
     // С контроллером темп задаёт рука, а не настройка.
-    $('pull').textContent = device === 'pad' ? t('pull.pad') : seconds(PULL_TIMES[pullIndex], 1, 2);
-    $('pull-word').textContent = t(device === 'pad' ? 'pull.own' : 'pull');
+    $('pull').textContent = device === 'mouse' ? seconds(PULL_TIMES[pullIndex], 1, 2) : t('pull.pad');
+    $('pull-word').textContent = t(device === 'mouse' ? 'pull' : 'pull.own');
     [...$('pull-steps').children].forEach((u, i) => u.classList.toggle('on', i <= pullIndex));
     $('air').style.width = `${100 * Math.max(0, 1 - heldFor / limit)}%`;
     $('air').classList.toggle('late', heldFor > comfortable);

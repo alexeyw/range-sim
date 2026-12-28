@@ -10,7 +10,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; background: #111; user-select: none; }
+html, body { height: 100%; overflow: hidden; background: #111; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 body.running #view { cursor: none; }
 
@@ -72,7 +72,7 @@ dt { color: var(--accent); } dd { color: var(--ink); }
 #shots b { font-variant-numeric: tabular-nums; }
 #shots span:first-child { color: var(--quiet); }
 /* Подключён контроллер — подсказки и кнопки про него. */
-body.with-pad .mouse-only, body:not(.with-pad) .pad-only { display: none; }
+body.with-pad .mouse-only, body.by-touch .mouse-only, body.by-touch .no-touch, body:not(.with-pad) .pad-only, body:not(.by-touch) .touch-only { display: none; }
 #help .quiet { margin: 10px 0 0; font-size: 13px; color: var(--quiet); }
 body.by-pad #pull-steps { visibility: hidden; }
 body.with-pad .buttons button::after { margin-left: 8px; padding: 0 6px; border: 1px solid currentcolor; border-radius: 10px; font-size: 12px; opacity: 0.75; }
@@ -111,5 +111,61 @@ button:hover { filter: brightness(1.1); }
 @media (max-width: 760px) {
   .sheet { grid-template-columns: 1fr; }
   .face { max-width: 320px; }
-  #hint { display: none; }
+  form { grid-template-columns: repeat(2, 1fr); }
+  body:not(.by-touch) #hint { display: none; }
+}
+
+/* ——— Телефон ——— */
+.face .check { margin-top: 14px; }
+#touch { display: none; }
+body.by-touch.running #touch { display: block; }
+#touch, #touch .pull { position: fixed; inset: 0; touch-action: none; }
+#touch p { position: absolute; font-size: 13px; color: rgb(236 234 228 / 0.55); pointer-events: none; }
+#touch .aim { left: calc(25% - 40px); width: 80px; text-align: center; bottom: 96px; }
+#touch .pull { left: 55%; top: 62%; background: linear-gradient(rgb(236 234 228 / 0.16) 0 0) left bottom / 1px 68% no-repeat; }
+#touch .pull p { left: 0; right: 0; text-align: center; bottom: 96px; }
+#touch .pull p::after { content: ''; display: block; width: 10px; height: 10px; margin: 8px auto 0; border: solid currentcolor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#touch button { min-height: 44px; min-width: 76px; padding: 6px 12px; font-size: 13px; font-weight: 500; color: var(--ink); background: rgb(20 21 24 / 0.72); border-color: rgb(236 234 228 / 0.2); touch-action: none; }
+#touch button::first-letter { text-transform: uppercase; }
+#touch button:active, #touch button[aria-pressed=true] { background: var(--accent); color: #1b1509; }
+#touch nav { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); display: grid; gap: 8px; }
+#touch [data-act=breath], #touch [data-act=level] { position: absolute; left: calc(8px + env(safe-area-inset-left)); }
+#touch [data-act=breath] { top: 50%; }
+#touch [data-act=level] { top: calc(50% + 52px); }
+body:not(.with-tilt) .tilt-only { display: none; }
+
+body.handheld #monitor { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 132px; padding: 6px; pointer-events: none; }
+body.handheld #monitor-face { width: 100%; }
+body.handheld #monitor .row { flex-wrap: wrap; gap: 0 6px; margin-top: 4px; font-size: 11px; }
+body.handheld #monitor .row strong { font-size: 18px; min-width: 24px; }
+body.handheld.running::after { content: ''; position: fixed; inset: 46% 0 0; pointer-events: none; background: linear-gradient(to top, rgb(12 13 15 / 0.92) 40%, rgb(12 13 15 / 0.55) 75%, transparent); }
+body.handheld #finger, body.handheld #touch, body.handheld #status { z-index: 1; }
+body.handheld #finger, body.handheld.wide-target #finger { zoom: 0.82; left: 122px; right: auto; bottom: auto; top: 50%; }
+/* Из приборов на телефоне нужны патроны и воздух: остальное показывают кнопки. */
+body.handheld #status { padding: 0; background: none; inset: auto 0 calc(10px + env(safe-area-inset-bottom)); justify-content: center; }
+body.by-touch #status .gauge { display: none; position: fixed; }
+body.by-touch #status .gauge:nth-child(1) { display: block; right: calc(10px + env(safe-area-inset-right)); top: 50%; min-width: 0; text-align: right; }
+body.by-touch #status .gauge:nth-child(3) { display: block; left: calc(8px + env(safe-area-inset-left)); top: calc(50% - 10px); min-width: 0; }
+body.by-touch #status .gauge:nth-child(3) > :is(span, small) { display: none; }
+body.by-touch #status .gauge b { margin: 0; width: 76px; }
+body.handheld #hint { margin: 0; max-width: 92vw; text-align: center; font-size: 13px; }
+body.handheld #console { padding: 0; background: rgb(10 11 13 / 0.75); }
+body.handheld .sheet { border-radius: 0; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+body.handheld #shots { max-height: none; }
+body.handheld select { font-size: 16px; } /* мельче — и iPhone приблизит страницу */
+@media (orientation: portrait) {
+  body.handheld .sheet { width: 100%; min-height: 100%; align-content: start; }
+}
+@media (orientation: landscape) {
+  #touch .pull { left: 60%; top: 30%; }
+  #touch nav { grid-template-columns: repeat(2, auto); }
+  #touch [data-act=breath] { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  #touch [data-act=level] { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body.handheld.running::after { display: none; }
+  body.handheld #status { inset: calc(8px + env(safe-area-inset-top)) 0 auto; }
+  body.handheld #hint { max-width: 44vw; }
+  body.handheld #monitor { width: 108px; }
+  body.handheld #finger, body.handheld.wide-target #finger { zoom: 0.62; left: auto; right: 30%; top: auto; bottom: 14px; }
+  body.by-touch #status .gauge:nth-child(1) { top: auto; bottom: 10px; }
+  body.by-touch #status .gauge:nth-child(3) { top: auto; bottom: 4px; }
 }

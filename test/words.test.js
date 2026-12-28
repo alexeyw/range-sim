@@ -61,7 +61,7 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('eyes', ['one', 'right', 'left']);
   add('hint.eyes', ['front', 'target']);
   add('stage', [...read('src/view/finger.js').match(/STAGES = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]));
-  for (const device of ['mouse', 'pad']) add(`hint.${device}`, ['lowered', 'empty', 'first']);
+  for (const device of ['mouse', 'pad', 'touch']) add(`hint.${device}`, ['lowered', 'empty', 'first']);
   add('open.one', ['word']);
   add('open.two', ['word']);
   for (const key of Object.keys(russian)) assert.ok(used.has(key) || code.includes(`'${key}'`), `ключ ${key} никто не берёт`);

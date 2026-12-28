@@ -1,4 +1,6 @@
 node_modules/
+# Ключ и сертификат для npm run phone
+.phone/
 __pycache__/
 .DS_Store
 # Картинки до сжатия: их делают assets/surfaces.py, skin.py и build_hall.py.

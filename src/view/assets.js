@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { handheld } from './handheld.js';
 
 const SURFACES = ['plaster', 'concrete', 'floor', 'zinc', 'trap', 'acoustic', 'rubber', 'polymer', 'slide'];
 const SKIN = ['hand', 'arm'];
+// Телефону картинки вдвое меньше по стороне: видеопамяти на них уходит 140 МБ вместо 560.
+const PICTURES = handheld ? './models/small' : './models';
 
 const draco = new DRACOLoader().setDecoderPath('./lib/three/addons/libs/draco/gltf/');
 const models = (manager) => new GLTFLoader(manager).setDRACOLoader(draco);
@@ -17,11 +20,11 @@ export async function loadAssets(onProgress) {
   const pictures = new THREE.TextureLoader(manager);
   // Развёртка в GLB считает строки картинки сверху, поэтому переворачивать её не нужно.
   const picture = async (path, { srgb = false, repeat = true, flip = false } = {}) => {
-    const t = await pictures.loadAsync(`./models/${path}.avif`);
+    const t = await pictures.loadAsync(`${PICTURES}/${path}.avif`);
     t.flipY = flip;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
+    t.anisotropy = handheld ? 4 : 8;
     return t;
   };
   const surface = async (folder, name) => {

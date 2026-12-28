@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { handheld } from './handheld.js';
 
 // Зрение стрелка.
 //
@@ -155,9 +156,9 @@ export class Eye {
     this.camera = new THREE.PerspectiveCamera(20, 1, 0.08, 40);
     this.camera.rotation.order = 'YXZ';
     this.secondCamera = this.camera.clone();
-    this.main = makeRetina(this.camera, 64);
+    this.main = makeRetina(this.camera, handheld ? 28 : 64);
     // Второй образ приглушён: ему хватает половинного размера и одного черновика.
-    this.other = makeRetina(this.camera, 32);
+    this.other = makeRetina(this.camera, handheld ? 16 : 32);
     this.main.uniforms.tSecond.value = this.other.draft.texture;
 
     this.screen = new THREE.Scene();
@@ -169,7 +170,8 @@ export class Eye {
     this.fov = 30;
     this.openness = 0; // 0 — второй глаз прикрыт, 1 — открыт
     this.side = -1;
-    this.ratio = 2; // не больше стольких точек на пиксель страницы
+    this.ratio = handheld ? 1.5 : 2; // не больше стольких точек на пиксель страницы
+    this.lift = 0; // на какую долю высоты прицел выше середины экрана
     this.resize();
   }
 
@@ -189,6 +191,10 @@ export class Eye {
     fit(this.main, 1, 0.5);
     fit(this.other, 0.5, 0.5);
     this.camera.aspect = w / h;
+    // На вертикальном экране телефона низ занят пальцами: прицел поднимаем.
+    this.lift = handheld && h > w ? 0.15 : 0;
+    if (this.lift) this.camera.setViewOffset(w, h, 0, h * this.lift, w, h);
+    else this.camera.clearViewOffset();
   }
 
   // focus — куда сфокусирован взгляд, диоптрии; at — эта точка в мире; fov — угол обзора

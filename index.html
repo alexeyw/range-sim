@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Shooting range</title>
-  <meta name="description" content="Aim and fire a 9 mm pistol at an indoor range, with a mouse or an Xbox controller.">
+  <meta name="description" content="Aim and fire a 9 mm pistol at an indoor range, with a mouse, an Xbox controller or a phone.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Shooting range">
-  <meta property="og:description" content="Aim and fire a 9 mm pistol at an indoor range, with a mouse or an Xbox controller.">
+  <meta property="og:description" content="Aim and fire a 9 mm pistol at an indoor range, with a mouse, an Xbox controller or a phone.">
   <meta property="og:url" content="https://alexeyw.github.io/range-sim/">
   <meta property="og:image" content="https://alexeyw.github.io/range-sim/media/preview.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -38,6 +38,20 @@
     <p id="hint"></p>
   </footer>
 
+  <section id="touch">
+    <p class="aim" data-t="touch.aim"></p>
+    <div class="pull"><p data-t="touch.pull"></p></div>
+    <nav>
+      <button type="button" data-act="menu" data-t="touch.menu"></button>
+      <button type="button" data-act="x" data-t="touch.magazine"></button>
+      <button type="button" data-act="b" data-t="touch.rest"></button>
+      <button type="button" data-act="y" data-t="touch.eyes"></button>
+      <button type="button" data-act="up" class="lamp-only" data-t="lamp"></button>
+    </nav>
+    <button type="button" data-act="breath" data-t="breath"></button>
+    <button type="button" data-act="level" class="tilt-only" data-t="touch.level"></button>
+  </section>
+
   <section id="console">
     <div class="sheet">
       <div class="face">
@@ -48,6 +62,7 @@
           <button id="go" type="button"></button>
           <button id="fresh" type="button" class="plain" data-t="fresh" hidden></button>
         </div>
+        <label class="check touch-only"><input name="tilt" type="checkbox" form="settings"> <span data-t="tilt"></span></label>
         <p id="unlock" data-t="unlock"></p>
       </div>
       <div class="side">
@@ -56,6 +71,9 @@
           <p class="mouse-only dot-only" data-t="how.mouse.dot"></p>
           <p class="pad-only iron-only" data-t="how.pad.iron"></p>
           <p class="pad-only dot-only" data-t="how.pad.dot"></p>
+          <p class="touch-only iron-only" data-t="how.touch.iron"></p>
+          <p class="touch-only dot-only" data-t="how.touch.dot"></p>
+          <p class="touch-only" data-t="how.tilt"></p>
           <p class="hammer-only" data-t="how.hammer"></p>
           <p class="plates-only" data-t="how.plates"></p>
           <dl class="mouse-only">
@@ -98,8 +116,10 @@
         <label><span data-t="ghost"></span> <output name="ghostOut"></output><input name="ghost" type="range" min="0" max="0.6" step="0.05"></label>
         <label><span data-t="shake"></span> <output name="shakeOut"></output><input name="shake" type="range" min="0" max="2" step="0.1"></label>
         <label><span data-t="fov"></span> <output name="fovOut"></output><input name="fov" type="range" min="16" max="44" step="1"></label>
-        <label><span data-t="sensitivity"></span> <output name="sensitivityOut"></output><input name="sensitivity" type="range" min="0.2" max="3" step="0.1"></label>
+        <label class="no-touch"><span data-t="sensitivity"></span> <output name="sensitivityOut"></output><input name="sensitivity" type="range" min="0.2" max="3" step="0.1"></label>
         <label class="pad-only"><span data-t="stick"></span> <output name="stickOut"></output><input name="stick" type="range" min="0.3" max="2.5" step="0.1"></label>
+        <label class="touch-only"><span data-t="drag"></span> <output name="dragOut"></output><input name="drag" type="range" min="0.3" max="3" step="0.1"></label>
+        <label class="touch-only"><span data-t="tiltGain"></span> <output name="tiltGainOut"></output><input name="tiltGain" type="range" min="0.1" max="1.5" step="0.1"></label>
         <label><span data-t="volume"></span> <output name="volumeOut"></output><input name="volume" type="range" min="0" max="1" step="0.05"></label>
         <label><span data-t="muffs"></span> <output name="muffsOut"></output><input name="muffs" type="range" min="0" max="1" step="0.1"></label>
         <label class="check"><input name="panel" type="checkbox"> <span data-t="panel"></span></label>

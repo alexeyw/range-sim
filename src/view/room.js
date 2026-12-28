@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hallLevel, useBakedLight } from './baked.js';
 import { scatterBrass } from './brass.js';
+import { handheld } from './handheld.js';
 
 // Крытый тир по фотографиям. Форма, фактуры и свет готовятся в assets/build_hall.py.
 const FINISH = {
@@ -51,7 +52,7 @@ export function buildRoom(scene, assets) {
   key.position.set(0.5, 3.0, 0.15);
   key.target.position.set(0, 1.45, -0.6);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.setScalar(handheld ? 1024 : 2048);
   Object.assign(key.shadow.camera, { left: -0.32, right: 0.32, top: 0.32, bottom: -0.32, near: 0.5, far: 3 });
   key.shadow.bias = -0.0002;
   key.shadow.normalBias = 0.0006;

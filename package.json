@@ -5,6 +5,7 @@
   "description": "Pistol aiming and firing simulator at an indoor range",
   "scripts": {
     "start": "node serve.mjs",
+    "phone": "node serve.mjs --phone",
     "test": "node --test test/",
     "groups": "node test/groups.mjs"
   },

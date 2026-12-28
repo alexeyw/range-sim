@@ -1,6 +1,6 @@
 # Shooting range
 
-A browser simulator of aiming and firing a 9 mm pistol at an indoor range. You steer the hands with the mouse, line up the sights and press the trigger until the shot breaks. An Xbox controller works too: the pistol's trigger moves as far as you pull RT.
+A browser simulator of aiming and firing a 9 mm pistol at an indoor range. You steer the hands with the mouse, line up the sights and press the trigger until the shot breaks. An Xbox controller works too: the pistol's trigger moves as far as you pull RT. On a phone you aim with a finger or by tilting the phone.
 
 **[Open the range](https://alexeyw.github.io/range-sim/)**, or read this [in Russian](README.ru.md).
 
@@ -43,11 +43,20 @@ The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Ru
 | D-pad up | weapon light |
 | Menu | results and settings |
 
+| Phone | |
+| --- | --- |
+| left thumb | aim: slide anywhere outside the trigger area |
+| right thumb | trigger: slide down, and the pistol's trigger moves as far as your thumb does |
+| tilt | aim with the phone itself, if you tick it on the first screen; Center puts the sights back on the middle of the target |
+| buttons | menu, magazine, lower the pistol, other eye, breath, weapon light |
+
+The phone works upright or on its side.
+
 ## What it needs
 
-A computer with a mouse or a controller and a browser with WebGL 2, AVIF and hardware acceleration. Tested in Chrome on a Mac; Safari and Firefox are untested. There is nothing to steer it with on a phone.
+A computer with a mouse or a controller, or a phone, and a browser with WebGL 2, AVIF and hardware acceleration. Tested in Chrome on a Mac and on one phone; Safari and Firefox on a computer are untested.
 
-The first load is 17 MB. Another pistol adds 2 MB, the hammer-fired one 7 MB. On an M1 Pro a 1920 × 1080 frame takes 7 ms. When the graphics card cannot keep up, the game lowers the resolution by itself.
+The first load is 17 MB, on a phone 12 MB with smaller textures. Another pistol adds 2 MB, the hammer-fired one 7 MB. On an M1 Pro a 1920 × 1080 frame takes 7 ms. When the graphics card cannot keep up, the game lowers the resolution by itself.
 
 ## Run it yourself
 
@@ -57,7 +66,9 @@ It is a static page with nothing to install or build. Browsers do not load modul
 npm start
 ```
 
-Then open http://localhost:8795. `npm test` checks the physics and the translations.
+Then open http://localhost:8795. `npm test` checks the physics, the phone controls and the translations.
+
+To play your copy on a phone in the same Wi-Fi network, run `npm run phone` and open the address it prints. Browsers report tilt only over https, so the server signs a certificate for itself (this needs `openssl`) and the phone warns you about it once.
 
 ## How real is it
 

@@ -12,17 +12,20 @@ import { Casings } from './view/brass.js';
 import { Eye } from './view/eye.js';
 import { FingerPanel } from './view/finger.js';
 import { Pad } from './view/gamepad.js';
+import { handheld } from './view/handheld.js';
 import { Hud } from './view/hud.js';
 import { Marks } from './view/marks.js';
 import { Pace } from './view/pace.js';
 import { buildRoom } from './view/room.js';
 import { loadSounds, Sound } from './view/sound.js';
 import { buildTarget } from './view/target.js';
+import { Tilt } from './view/tilt.js';
+import { buzz, Touch } from './view/touch.js';
 import { grams, LANGUAGES, meters, newtons, number, percent, preferred, speak, t } from './words/index.js';
 
 const DEFAULTS = {
   target: 'issf25', pistol: 'fullsize', sight: 'stock', muzzle: 'none', light: 'none', trigger: 'stock', lamp: true, hall: 1,
-  distance: 10, level: 'regular', focus: 'front', eyes: 'one', ghost: shooter.eyes.second, shake: 1, panel: true, fov: 24, sensitivity: 1, stick: 1, volume: 0.8, muffs: 0.2, pull: DEFAULT_PULL,
+  distance: 10, level: 'regular', focus: 'front', eyes: 'one', ghost: shooter.eyes.second, shake: 1, panel: true, fov: 24, sensitivity: 1, stick: 1, drag: 1, tilt: false, tiltGain: 0.5, volume: 0.8, muffs: 0.2, pull: DEFAULT_PULL,
 };
 const STORE = 'range-sim';
 const settings = { ...DEFAULTS };
@@ -50,6 +53,7 @@ const range = new Range({
 range.body.shake = settings.shake;
 
 // Модели, картинки и звуки грузятся один раз; пока их нет, кнопка показывает, сколько готово.
+document.body.classList.toggle('handheld', handheld);
 const go = document.getElementById('go');
 go.disabled = true;
 const [assets, recordings] = await Promise.all([
@@ -81,11 +85,12 @@ function hang() {
   hung = built.get(target.id);
   hung.clear();
   hung.place(shooter.eyeHeight, range.distance);
-  // Руки сразу смотрят на мишень: пластины стоят ниже бумаги.
-  Object.assign(range.body.aim, { x: 0, y: target.kind === 'plates' ? Math.atan(target.plates[0].y / range.distance) : 0 });
+  Object.assign(range.body.aim, middle()); // руки сразу смотрят на мишень
   scene.add(hung.group);
   document.body.classList.toggle('wide-target', target.kind === 'plates');
 }
+// Наводка на середину мишени: пластины стоят ниже бумаги.
+const middle = () => ({ x: 0, y: range.plates ? Math.atan(range.target.plates[0].y / range.distance) : 0 });
 const sound = new Sound(recordings);
 const casings = new Casings(scene, (surface, n) => sound.casing(surface, n));
 const hud = new Hud(range);
@@ -94,9 +99,13 @@ const fingerPanel = new FingerPanel(document.getElementById('finger'));
 let flash = 0;
 let nod = { a: 0, v: 0 }; // голова вздрагивает от отдачи
 const pad = new Pad();
-let device = 'mouse'; // чем управляли последним: mouse или pad
+const touch = new Touch(document.getElementById('touch'));
+const tilt = new Tilt();
+const hands = handheld ? 'touch' : 'mouse'; // чем управляют без контроллера
+let device = hands; // чем управляли последним: mouse, touch или pad
 range.on((type, data) => {
   if (device === 'pad') pad.rumble(type);
+  if (device === 'touch') buzz(type);
   if (type === 'shot') {
     const { shot } = data;
     hung.hit(shot);
@@ -134,6 +143,7 @@ function setRunning(on) {
   range.release();
   range.wantHold = false;
   moved = { x: 0, y: 0 };
+  touch.clear();
   if (on) {
     hud.monitor();
     document.activeElement?.blur();
@@ -154,8 +164,15 @@ async function capture() {
 }
 
 async function begin() {
+  // Разрешение на наклон и полный экран браузер даёт только в самом нажатии, до любого ожидания.
+  const tilted = device === 'touch' && settings.tilt ? tilt.start() : false;
   sound.start();
+  if (handheld) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   if (device === 'mouse') await capture();
+  tilting = await tilted;
+  noTilt = device === 'touch' && settings.tilt && !tilting ? performance.now() + 8000 : 0;
+  steady();
+  if (tilting) tilt.hold(middle());
   if (range.lowered) range.body.aim.y = -0.05;
   explainEyes();
   setRunning(true);
@@ -170,14 +187,14 @@ document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && captured && running) setRunning(false);
 });
 document.addEventListener('mousemove', (e) => {
-  if (!running) return;
+  if (!running || echo(e)) return;
   // Задетая мышь не должна переключать подсказки.
   if (device === 'pad' && (travelled += Math.hypot(e.movementX, e.movementY)) > 60) useDevice('mouse');
   moved.x += e.movementX;
   moved.y += e.movementY;
 });
 document.addEventListener('mousedown', (e) => {
-  if (!running) return;
+  if (!running || echo(e)) return;
   e.preventDefault();
   useDevice('mouse');
   sound.start(); // если начали с контроллера, браузер ждал щелчка, чтобы включить звук
@@ -198,6 +215,7 @@ document.addEventListener('keydown', (e) => {
   if (running && e.code === 'KeyF' && !e.repeat) toggleLamp();
 });
 window.addEventListener('blur', () => running && stop());
+document.addEventListener('visibilitychange', () => document.hidden && running && stop());
 document.addEventListener('wheel', (e) => {
   if (!running) return;
   // Трекпад шлёт много мелких событий: копим их до одного шага.
@@ -218,7 +236,7 @@ function useDevice(name) {
   if (device === name) return;
   device = name;
   travelled = 0;
-  if (name === 'mouse' && range.finger !== null) range.squeeze(0);
+  if (range.finger !== null) range.squeeze(0);
   showDevice();
 }
 
@@ -229,7 +247,7 @@ function applyPad(dt) {
     // Контроллер отключился или окно ушло в фон: палец и дыхание отпускаем.
     if (device === 'pad') {
       if (running) stop();
-      useDevice('mouse');
+      useDevice(hands);
     }
     return;
   }
@@ -243,6 +261,12 @@ function applyPad(dt) {
     else choose(pressed);
     return;
   }
+  const speed = settings.stick * dt;
+  act(input, { x: turn.x * speed, y: turn.y * speed }, Math.abs(turn.y) > 0.1, dt);
+}
+
+// Общее для контроллера и пальцев: кнопки, наводка, спуск, дыхание. led — руку ведут вверх или вниз нарочно.
+function act({ pressed, squeeze, breath }, turn, led, dt) {
   if (pressed.has('menu')) return stop();
   if (pressed.has('y')) toggleEyes();
   if (pressed.has('up')) toggleLamp();
@@ -255,18 +279,58 @@ function applyPad(dt) {
       heading = LOWERED;
     }
   }
-  if (turn.x || turn.y) {
-    if (Math.abs(turn.y) > 0.1) heading = null; // руку повёл стик
-    range.turnAim(turn.x * settings.stick * dt, turn.y * settings.stick * dt);
-  }
+  if (led) heading = null;
+  if (turn.x || turn.y) range.turnAim(turn.x, turn.y);
   if (heading !== null) {
     const left = heading - aim.y, step = LOWERING * dt;
     range.turnAim(0, Math.max(-step, Math.min(step, left)));
     if (Math.abs(left) <= step) heading = null;
   }
-  range.squeeze(input.squeeze);
-  range.wantHold = input.breath;
+  range.squeeze(squeeze);
+  range.wantHold = breath;
 }
+
+// ——— Пальцы и наклон телефона ———
+let tilting = false; // целятся телефоном
+let noTilt = 0; // до какого момента говорить, что наклона нет
+let parked = false; // пистолет опустили кнопкой: телефон его пока не ведёт
+let touched = -Infinity;
+// После касания браузер присылает ещё и нажатие «мыши». Оно лишнее.
+const echo = (e) => e.timeStamp - touched < 1000;
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  touched = e.timeStamp;
+  useDevice('touch');
+}, { capture: true });
+document.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'touch') return;
+  touched = e.timeStamp;
+  if (running) sound.start(); // звук мог замолчать после звонка, а вернуть его можно, только когда палец отпущен
+}, { capture: true });
+
+function applyTouch(dt) {
+  if (device !== 'touch' || !running) return;
+  const { body } = range;
+  if (body.gasp || range.change || range.lowered) touch.breath = false; // воздух кончился или уже не целимся
+  const input = touch.read(dt);
+  const turn = { x: input.turn.x * settings.drag, y: input.turn.y * settings.drag };
+  if (input.pressed.has('level')) tilt.hold(middle());
+  act(input, turn, Math.abs(turn.y) > 0.002, dt);
+  touch.show({ breath: touch.breath, y: settings.eyes !== 'one', b: range.lowered, up: settings.lamp });
+  if (!tilting) return;
+  if (heading !== null) parked = true;
+  else if (parked && !range.lowered) {
+    parked = false;
+    tilt.hold(body.aim);
+  }
+  if (parked) return;
+  tilt.shift(turn);
+  const { x, y } = tilt.follow(body.aim, dt);
+  range.turnAim(x, y);
+}
+
+// Телефон в руках дрожит сам, поэтому нарисованной дрожи с ним меньше.
+const steady = () => { range.body.shake = settings.shake * (tilting ? 0.3 : 1); };
 
 // Настройки с крестовины: вверх и вниз — строка, влево и вправо — значение.
 let row = null;
@@ -301,6 +365,7 @@ function showDevice(connected = Boolean(pad.device)) {
   shown = state;
   document.body.classList.toggle('with-pad', connected);
   document.body.classList.toggle('by-pad', device === 'pad');
+  document.body.classList.toggle('by-touch', device === 'touch');
 }
 
 // Прикрыть или открыть второй глаз; какой глаз ведущий, помним между переключениями.
@@ -384,7 +449,7 @@ function showGear() {
 }
 
 function showSettings() {
-  for (const name of ['language', 'target', 'pistol', 'distance', 'level', 'focus', 'eyes', 'hall', 'ghost', 'shake', 'fov', 'sensitivity', 'stick', 'volume', 'muffs']) form.elements[name].value = settings[name];
+  for (const name of ['language', 'target', 'pistol', 'distance', 'level', 'focus', 'eyes', 'hall', 'ghost', 'shake', 'fov', 'sensitivity', 'stick', 'drag', 'tiltGain', 'volume', 'muffs']) form.elements[name].value = settings[name];
   showGear();
   // Через коллиматор смотрят на мишень, выбора тут нет.
   const dot = range.pistol.sights.kind === 'dot';
@@ -393,17 +458,20 @@ function showSettings() {
   for (const option of form.elements.distance.options) option.disabled = Number(option.value) < (range.target.nearest ?? 0);
   form.elements.distance.value = range.distance;
   form.elements.panel.checked = settings.panel;
+  form.elements.tilt.checked = settings.tilt;
+  document.body.classList.toggle('with-tilt', settings.tilt);
+  tilt.gain = settings.tiltGain;
   form.elements.ghostOut.value = percent(settings.ghost);
   form.elements.ghost.disabled = settings.eyes === 'one';
   form.elements.shakeOut.value = percent(settings.shake);
   document.body.classList.toggle('no-panel', !settings.panel);
   form.elements.fovOut.value = `${settings.fov}°`;
   form.elements.sensitivityOut.value = number(settings.sensitivity, 1);
-  form.elements.stickOut.value = number(settings.stick, 1);
+  for (const name of ['stick', 'drag', 'tiltGain']) form.elements[`${name}Out`].value = number(settings[name], 1);
   form.elements.volumeOut.value = percent(settings.volume);
   form.elements.muffsOut.value = settings.muffs ? percent(settings.muffs) : t('muffs.off');
 }
-form.addEventListener('input', (e) => {
+document.getElementById('console').addEventListener('input', (e) => {
   const { name, value, type, checked } = e.target;
   settings[name] = type === 'checkbox' ? checked : TEXT.includes(name) ? value : Number(value);
   if (name === 'distance' || name === 'target') {
@@ -419,7 +487,7 @@ form.addEventListener('input', (e) => {
   }
   if (name === 'hall') showLight();
   if (name === 'level') range.body.level = levels[value];
-  if (name === 'shake') range.body.shake = settings.shake;
+  if (name === 'shake') steady();
   if (name === 'eyes' && value !== 'one') leading = value;
   if (name === 'volume') sound.setVolume(settings.volume);
   if (name === 'muffs') sound.setMuffs(settings.muffs);
@@ -498,6 +566,7 @@ const gaze = new THREE.Vector3(); // точка, на которую смотр�
 
 function frame(dt) {
   applyPad(dt);
+  applyTouch(dt);
   if (running) {
     applyMouse(dt);
     // Пламя горит пару миллисекунд, но глаз видит его ещё около 60: первый кадр целиком, дальше гаснет.
@@ -538,12 +607,12 @@ function frame(dt) {
   else gaze.set(range.plates ? aim.x * range.distance : 0, head.y, -range.distance);
   hung.update(range);
   hung.soften(eye.blurAt(range.distance));
-  eye.render(scene, { focus, at: gaze, fov: down ? Math.max(settings.fov, 46) : settings.fov, eyes: settings.eyes, ghost: settings.ghost }, dt);
+  eye.render(scene, { focus, at: gaze, fov: (down ? Math.max(settings.fov, 46) : settings.fov) * (eye.lift ? 0.68 : 1), eyes: settings.eyes, ghost: settings.ghost }, dt);
   if (running) {
     const silent = sound.ctx && sound.ctx.state !== 'running';
     hud.status({
       pullIndex: settings.pull, eyes: settings.eyes, device, captured,
-      tip: silent && device === 'pad' ? t('hint.sound') : performance.now() < tipUntil ? t(`hint.eyes.${range.pistol.sights.kind === 'dot' ? 'target' : settings.focus}`) : '',
+      tip: silent && device === 'pad' ? t('hint.sound') : performance.now() < noTilt ? t('hint.tilt') : performance.now() < tipUntil ? t(`hint.eyes.${range.pistol.sights.kind === 'dot' ? 'target' : settings.focus}`) : '',
       lamp: range.pistol.fitted.light === 'none' ? null : settings.lamp,
     });
     if (settings.panel) fingerPanel.draw(range);
@@ -587,7 +656,7 @@ function loop(now) {
 }
 
 // Для отладки из консоли браузера: app.frozen = true, дальше кадры вручную — app.frame(0.01).
-window.app = { range, eye, scene, settings, frame, setRunning, get weapon() { return weapon; }, sound, marks, pad, frozen: false };
+window.app = { range, eye, scene, settings, frame, setRunning, touch, tilt, get weapon() { return weapon; }, sound, marks, pad, frozen: false };
 
 hang();
 showLight();

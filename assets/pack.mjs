@@ -1,4 +1,4 @@
-// Сжимает картинки из assets/out/ в models/*.avif: node assets/pack.mjs. Нужен ffmpeg (путь можно задать в FFMPEG).
+// Сжимает картинки из assets/out/ в models/*.avif и, вдвое меньше по стороне, в models/small/ для телефонов: node assets/pack.mjs. Нужен ffmpeg (путь можно задать в FFMPEG).
 // Рельефу нужен полный цвет: наклон записан в нём, и обычное для фотографий прореживание стёрло бы зерно.
 import { execFile } from 'node:child_process';
 import { mkdirSync, readdirSync, statSync } from 'node:fs';
@@ -18,14 +18,19 @@ const KINDS = [
   [/\.jpg$/, 12, `${FULL},format=yuv420p`],
 ];
 
-const list = readdirSync(from, { recursive: true }).filter((f) => f.endsWith('.jpg'));
+const HALF = "scale='if(gte(iw,1024),iw/2,iw)':-1:flags=area,"; // мелкую картинку света стола не трогаем
+
+const files = readdirSync(from, { recursive: true }).filter((f) => f.endsWith('.jpg'));
+const list = process.argv.includes('--small') ? [] : files.map((file) => ({ file, folder: '', resize: '' }));
+list.push(...files.map((file) => ({ file, folder: 'small', resize: HALF })));
 let before = 0, after = 0;
 async function worker() {
-  for (let file = list.pop(); file; file = list.pop()) {
+  for (let next = list.pop(); next; next = list.pop()) {
+    const { file, folder, resize } = next;
     const [, quality, filter] = KINDS.find(([name]) => name.test(file));
-    const out = join(to, file.replace('.jpg', '.avif'));
+    const out = join(to, folder, file.replace('.jpg', '.avif'));
     mkdirSync(dirname(out), { recursive: true });
-    await run(process.env.FFMPEG ?? 'ffmpeg', ['-y', '-loglevel', 'error', '-i', join(from, file), '-vf', filter,
+    await run(process.env.FFMPEG ?? 'ffmpeg', ['-y', '-loglevel', 'error', '-i', join(from, file), '-vf', resize + filter,
       '-c:v', 'libaom-av1', '-still-picture', '1', '-crf', String(quality), '-b:v', '0', '-cpu-used', '6',
       '-color_range', 'pc', '-colorspace', 'smpte170m', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', out]);
     before += statSync(join(from, file)).size;
