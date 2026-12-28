@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shooting range</title>
+  <meta name="description" content="Aim and fire a 9 mm pistol at an indoor range, with a mouse or an Xbox controller.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }</script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <aside id="monitor" aria-live="polite">
+    <canvas id="monitor-face"></canvas>
+    <div class="row"><strong id="last-value">—</strong><span id="last-cause"></span></div>
+    <div class="row quiet"><span id="sum"></span><span id="group"></span></div>
+  </aside>
+
+  <aside id="finger">
+    <div class="row"><strong></strong><span></span></div>
+    <canvas></canvas>
+  </aside>
+
+  <footer id="status">
+    <div class="gauge"><span id="rounds"></span><small id="rounds-word"></small></div>
+    <div class="gauge"><span id="pull"></span><small id="pull-word"></small><i id="pull-steps"></i></div>
+    <div class="gauge"><span id="air-text"></span><small data-t="breath"></small><b><i id="air"></i></b></div>
+    <div class="gauge"><span id="eyes-text"></span><small id="eyes-word"></small></div>
+    <div class="gauge" id="lamp" hidden><span id="lamp-text"></span><small data-t="lamp"></small></div>
+    <p id="hint"></p>
+  </footer>
+
+  <section id="console">
+    <div class="sheet">
+      <div class="face">
+        <h1 id="console-title" data-t="title"></h1>
+        <canvas id="console-face"></canvas>
+        <p class="legend"><span><i class="calm"></i><span data-t="legend.calm"></span></span> <span><i class="near"></i><span data-t="legend.near"></span></span> <span><i class="last"></i><span data-t="legend.last"></span></span></p>
+        <div class="buttons">
+          <button id="go" type="button"></button>
+          <button id="fresh" type="button" class="plain" data-t="fresh" hidden></button>
+        </div>
+        <p id="unlock" data-t="unlock"></p>
+      </div>
+      <div class="side">
+        <div id="help">
+          <p class="mouse-only iron-only" data-t="how.mouse.iron"></p>
+          <p class="mouse-only dot-only" data-t="how.mouse.dot"></p>
+          <p class="pad-only iron-only" data-t="how.pad.iron"></p>
+          <p class="pad-only dot-only" data-t="how.pad.dot"></p>
+          <p class="hammer-only" data-t="how.hammer"></p>
+          <p class="plates-only" data-t="how.plates"></p>
+          <dl class="mouse-only">
+            <dt data-t="key.left"></dt><dd data-t="does.press"></dd>
+            <dt data-t="key.right"></dt><dd data-t="does.breath"></dd>
+            <dt data-t="key.wheel"></dt><dd data-t="does.wheel"></dd>
+            <dt class="lamp-only">F</dt><dd class="lamp-only" data-t="does.lamp"></dd>
+            <dt data-t="key.lower"></dt><dd data-t="does.lower"></dd>
+          </dl>
+          <dl class="pad-only">
+            <dt>RT</dt><dd data-t="does.finger"></dd>
+            <dt>LT</dt><dd data-t="does.breath"></dd>
+            <dt data-t="key.sticks"></dt><dd data-t="does.sticks"></dd>
+            <dt>X</dt><dd data-t="does.reload"></dd>
+            <dt>Y</dt><dd data-t="does.eyes"></dd>
+            <dt>B</dt><dd data-t="does.rest"></dd>
+            <dt class="lamp-only" data-t="key.up"></dt><dd class="lamp-only" data-t="does.lamp"></dd>
+            <dt>Menu</dt><dd data-t="does.menu"></dd>
+          </dl>
+          <p class="mouse-only quiet" data-t="pad.offer"></p>
+        </div>
+        <div id="results"></div>
+        <ol id="shots"></ol>
+      </div>
+      <form id="settings">
+        <h2 data-t="gear"></h2>
+        <label class="wide"><span data-t="target"></span><select name="target"></select></label>
+        <label><span data-t="distance"></span><select name="distance"></select></label>
+        <label class="wide"><span data-t="pistol"></span><select name="pistol"></select></label>
+        <label><span data-t="sight"></span><select name="sight"></select></label>
+        <label><span data-t="muzzle"></span><select name="muzzle"></select></label>
+        <label><span data-t="light"></span><select name="light"></select></label>
+        <label><span data-t="trigger"></span><select name="trigger"></select></label>
+        <dl id="specs"></dl>
+        <h2 data-t="shooter"></h2>
+        <label><span data-t="level"></span><select name="level"></select></label>
+        <label><span data-t="focus"></span><select name="focus"></select></label>
+        <label><span data-t="eyes"></span><select name="eyes"></select></label>
+        <label><span data-t="hall"></span><select name="hall"></select></label>
+        <label><span data-t="ghost"></span> <output name="ghostOut"></output><input name="ghost" type="range" min="0" max="0.6" step="0.05"></label>
+        <label><span data-t="shake"></span> <output name="shakeOut"></output><input name="shake" type="range" min="0" max="2" step="0.1"></label>
+        <label><span data-t="fov"></span> <output name="fovOut"></output><input name="fov" type="range" min="16" max="44" step="1"></label>
+        <label><span data-t="sensitivity"></span> <output name="sensitivityOut"></output><input name="sensitivity" type="range" min="0.2" max="3" step="0.1"></label>
+        <label class="pad-only"><span data-t="stick"></span> <output name="stickOut"></output><input name="stick" type="range" min="0.3" max="2.5" step="0.1"></label>
+        <label><span data-t="volume"></span> <output name="volumeOut"></output><input name="volume" type="range" min="0" max="1" step="0.05"></label>
+        <label><span data-t="muffs"></span> <output name="muffsOut"></output><input name="muffs" type="range" min="0" max="1" step="0.1"></label>
+        <label class="check"><input name="panel" type="checkbox"> <span data-t="panel"></span></label>
+        <label><span data-t="language"></span><select name="language"></select></label>
+      </form>
+    </div>
+  </section>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

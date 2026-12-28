@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+.DS_Store
+# Картинки до сжатия: их делают assets/surfaces.py, skin.py и build_hall.py.
+assets/out/
+# Откуда взяты размеры: ссылки на производителей, только для себя.
+sources.local.md

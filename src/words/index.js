@@ -1,0 +1,47 @@
+// Тексты игры. Новый язык: положи рядом файл с теми же ключами, что в ru.js, и впиши его сюда;
+// test/words.test.js проверит, что ничего не забыто.
+import de from './de.js';
+import en from './en.js';
+import es from './es.js';
+import fr from './fr.js';
+import hi from './hi.js';
+import it from './it.js';
+import ru from './ru.js';
+import zh from './zh.js';
+
+export const LANGUAGES = {
+  en: { name: 'English', locale: 'en', words: en },
+  es: { name: 'Español', locale: 'es', words: es },
+  fr: { name: 'Français', locale: 'fr', words: fr },
+  de: { name: 'Deutsch', locale: 'de', words: de },
+  it: { name: 'Italiano', locale: 'it', words: it },
+  ru: { name: 'Русский', locale: 'ru', words: ru },
+  zh: { name: '简体中文', locale: 'zh-CN', words: zh },
+  hi: { name: 'हिन्दी', locale: 'hi', words: hi },
+};
+
+let words, locale, plural;
+export function speak(code) {
+  ({ words, locale } = LANGUAGES[code]);
+  plural = new Intl.PluralRules(locale);
+}
+speak('en');
+
+// Первый из языков браузера, на котором игра говорит; иначе английский.
+export const preferred = (wanted) => wanted.map((tag) => tag.split('-')[0]).find((code) => code in LANGUAGES) ?? 'en';
+
+// Текст по ключу. {имя} заменяется значением; форму слова при числе выбирает n.
+export function t(key, values = {}) {
+  let text = words[key] ?? key;
+  if (typeof text === 'object') text = text[plural.select(values.n)] ?? text.other;
+  return text.replace(/\{(\w+)\}/g, (_, name) => (typeof values[name] === 'number' ? number(values[name]) : values[name]));
+}
+
+export const number = (v, digits = 0, options) => v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, ...options });
+export const percent = (v) => number(v, 0, { style: 'percent' });
+const unit = (name) => (v, digits) => number(v, digits, { style: 'unit', unit: name });
+export const meters = unit('meter');
+export const millimeters = (v, digits) => unit('millimeter')(v * 1000, digits);
+export const grams = (v) => unit('gram')(v * 1000);
+export const seconds = (v, least, most = least) => t('unit.s', { value: number(v, least, { maximumFractionDigits: most }) });
+export const newtons = (v) => t('unit.N', { value: number(v) });

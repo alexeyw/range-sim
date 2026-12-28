@@ -1,0 +1,85 @@
+# Shooting range
+
+A browser simulator of aiming and firing a 9 mm pistol at an indoor range. You steer the hands with the mouse, line up the sights and press the trigger until the shot breaks. An Xbox controller works too: the pistol's trigger moves as far as you pull RT.
+
+[Русская версия](README.ru.md)
+
+![Two shots from the full-size pistol and a magazine change](media/shot.webp)
+
+The bullet goes where the sights point at the moment the shot breaks. If your hands sway, the front sight sits off center or you jerk the trigger, the hole moves by that much, and the results screen says which of them it was.
+
+![Results screen: the target, ten shots with the cause of each miss, and the settings](media/results.jpg)
+
+## What you can shoot
+
+| | |
+| --- | --- |
+| Pistols | four in 9 mm: full-size, short slide, long slide, and one with a hammer, whose first shot is double action |
+| Targets | ISSF 25 m, a training bullseye, IPSC cardboard, six falling plates against the clock |
+| Gear | fiber-optic sights, red dot, compensator, weapon light, competition trigger |
+
+Gear changes how the pistol behaves, not only how it looks: mass, balance, muzzle rise, sight line, bullet speed. The hammer-fired pistol has no rail, thread or optic cut, so it only takes the trigger.
+
+You can shoot with one eye closed or both open. With both open you see double, as in real life: focus on the front sight and the target splits in two.
+
+The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Russian. It starts in your browser's language.
+
+## Controls
+
+| Mouse | |
+| --- | --- |
+| move | your arms; the sights lag behind and settle |
+| hold left | pressure on the trigger; let go before the break and there is no shot |
+| hold right | hold your breath: it helps for 7 seconds, then the tremor grows |
+| wheel | how fast you press; click it to close or open the other eye |
+| move down | lower the pistol: left changes the magazine, right opens results and settings |
+| F | weapon light |
+
+| Controller | |
+| --- | --- |
+| RT, LT | trigger, breath |
+| either stick | aim |
+| X, Y, B | magazine, other eye, lower the pistol |
+| D-pad up | weapon light |
+| Menu | results and settings |
+
+## What it needs
+
+A computer with a mouse or a controller and a browser with WebGL 2, AVIF and hardware acceleration. Tested in Chrome on a Mac; Safari and Firefox are untested. There is nothing to steer it with on a phone.
+
+The first load is 21 MB. Another pistol adds 2 MB, the hammer-fired one 7 MB. On an M1 Pro a 1920 × 1080 frame takes 7 ms. When the graphics card cannot keep up, the game lowers the resolution by itself.
+
+## Run it yourself
+
+It is a static page with nothing to install or build. Browsers do not load modules from `file://`, so serve the folder. With [Node](https://nodejs.org):
+
+```bash
+npm start
+```
+
+Then open http://localhost:8795. `npm test` checks the physics and the translations.
+
+## How real is it
+
+The physics runs in steps of 1 ms. Sight radius, weights, trigger pull and the ISSF target come from published figures, and the hand tremor is scaled from a measurement of one elite shooter. Other numbers are guesses tuned by feel, such as how the finger pulls the barrel aside, recoil force and barrel spread. Each guess is marked in `src/config/` with the word «допущение» (assumption). [README.ru.md](README.ru.md) lists what was measured and what was not.
+
+The gunshots, casings, magazine and slide were recorded at a real range. The phone squashed the start of each shot, so its punch was restored by ear. The sounds of hits on walls and steel are computed.
+
+## How it is made
+
+- `src/sim/` is the physics, without graphics. It also runs in Node, where the tests check it.
+- `src/view/` draws the range, hands and pistol, and plays the sound, with [Three.js](https://threejs.org) from `lib/three/`.
+- `src/words/` has one file per language. `index.js` there explains how to add one.
+- `assets/` builds every model, texture and the baked light in [Blender](https://www.blender.org/download/) 5.2 from Python code. `sh assets/build.sh` makes them all again in about ten minutes on an M1 Pro; it also needs Node and ffmpeg.
+
+Comments in the code are in Russian.
+
+## License
+
+Code, models, textures and sounds are under the [MIT License](LICENSE). The repository also contains:
+
+- [Three.js](lib/three/LICENSE), MIT
+- the [Draco](lib/three/addons/libs/draco/LICENSE) decoder, Apache 2.0
+- a hand from [Human Base Meshes](https://www.blender.org/download/demo-files/) by Blender Studio, CC0, in `assets/arm.npz`
+
+The pistols follow the layout of common 9 mm pistols and carry no maker's name. This project is not affiliated with any firearms manufacturer.

@@ -1,0 +1,599 @@
+import * as THREE from 'three';
+import { fmj124 } from './config/ammo.js';
+import { gear } from './config/gear.js';
+import { pistols } from './config/pistols.js';
+import { DEFAULT_PULL, levels, PULL_TIMES, shooter } from './config/shooter.js';
+import { targets } from './config/targets.js';
+import { assemble } from './sim/assemble.js';
+import { Range } from './sim/range.js';
+import { Armory } from './view/armory.js';
+import { loadAssets } from './view/assets.js';
+import { Casings } from './view/brass.js';
+import { Eye } from './view/eye.js';
+import { FingerPanel } from './view/finger.js';
+import { Pad } from './view/gamepad.js';
+import { Hud } from './view/hud.js';
+import { Marks } from './view/marks.js';
+import { Pace } from './view/pace.js';
+import { buildRoom } from './view/room.js';
+import { loadSounds, Sound } from './view/sound.js';
+import { buildTarget } from './view/target.js';
+import { grams, LANGUAGES, meters, newtons, number, percent, preferred, speak, t } from './words/index.js';
+
+const DEFAULTS = {
+  target: 'issf25', pistol: 'fullsize', sight: 'stock', muzzle: 'none', light: 'none', trigger: 'stock', lamp: true, hall: 1,
+  distance: 10, level: 'regular', focus: 'front', eyes: 'one', ghost: shooter.eyes.second, shake: 1, panel: true, fov: 24, sensitivity: 1, stick: 1, volume: 0.8, muffs: 0.2, pull: DEFAULT_PULL,
+};
+const STORE = 'range-sim';
+const settings = { ...DEFAULTS };
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem(STORE)));
+} catch { /* испорченные настройки — берём обычные */ }
+if (!pistols[settings.pistol]) settings.pistol = DEFAULTS.pistol;
+if (!targets[settings.target]) settings.target = DEFAULTS.target;
+// Язык выбирает игрок, а до этого — его браузер.
+function translate() {
+  if (!LANGUAGES[settings.language]) settings.language = preferred(navigator.languages);
+  speak(settings.language);
+  document.documentElement.lang = LANGUAGES[settings.language].locale;
+  document.title = t('title');
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+}
+translate();
+const chosenPistol = () => assemble(pistols[settings.pistol], settings);
+
+const range = new Range({
+  pistol: chosenPistol(), ammo: fmj124, target: targets[settings.target], shooter,
+  level: levels[settings.level], distance: settings.distance, pullTime: PULL_TIMES[settings.pull],
+  seed: (Math.random() * 2 ** 32) >>> 0,
+});
+range.body.shake = settings.shake;
+
+// Модели, картинки и звуки грузятся один раз; пока их нет, кнопка показывает, сколько готово.
+const go = document.getElementById('go');
+go.disabled = true;
+const [assets, recordings] = await Promise.all([
+  loadAssets((done) => { go.textContent = t('loading', { done: percent(done) }); }),
+  loadSounds(),
+]).catch((error) => {
+  go.textContent = t('failed');
+  document.getElementById('help').textContent = t('failed.help', { error: error.message });
+  throw error;
+});
+go.textContent = t('start');
+go.disabled = false;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050506);
+const eye = new Eye(document.getElementById('view'), shooter.eyes);
+const head = new THREE.Vector3(0, shooter.eyeHeight, 0);
+eye.camera.position.copy(head);
+const setHall = buildRoom(scene, assets);
+const marks = new Marks(scene, assets);
+const armory = new Armory(scene, assets);
+let weapon = await armory.take(range.pistol);
+let hung = null; // мишень, которая сейчас в тире
+const built = new Map();
+function hang() {
+  const { target } = range;
+  if (!built.has(target.id)) built.set(target.id, buildTarget(target, fmj124.diameter, assets));
+  if (hung) scene.remove(hung.group);
+  hung = built.get(target.id);
+  hung.clear();
+  hung.place(shooter.eyeHeight, range.distance);
+  // Руки сразу смотрят на мишень: пластины стоят ниже бумаги.
+  Object.assign(range.body.aim, { x: 0, y: target.kind === 'plates' ? Math.atan(target.plates[0].y / range.distance) : 0 });
+  scene.add(hung.group);
+  document.body.classList.toggle('wide-target', target.kind === 'plates');
+}
+const sound = new Sound(recordings);
+const casings = new Casings(scene, (surface, n) => sound.casing(surface, n));
+const hud = new Hud(range);
+const fingerPanel = new FingerPanel(document.getElementById('finger'));
+
+let flash = 0;
+let nod = { a: 0, v: 0 }; // голова вздрагивает от отдачи
+const pad = new Pad();
+let device = 'mouse'; // чем управляли последним: mouse или pad
+range.on((type, data) => {
+  if (device === 'pad') pad.rumble(type);
+  if (type === 'shot') {
+    const { shot } = data;
+    hung.hit(shot);
+    flash = 1;
+    weapon.fire();
+    nod.v += 0.16;
+    sound.shot();
+    // Сталь пулю останавливает, бумагу она проходит насквозь.
+    const wall = shot.plate === undefined ? marks.hit(data.path.map((p) => new THREE.Vector3(...p).add(head))) : { kind: 'plate', distance: range.distance };
+    if (wall) sound.impact(wall.kind, wall.distance);
+    hud.monitor();
+  } else if (type === 'eject') {
+    const [x, y, z] = data.pose.point(weapon.port.toArray());
+    casings.eject(new THREE.Vector3(x, y, z).add(head));
+  } else if (type === 'target') {
+    hang();
+    hud.monitor();
+  } else if (type === 'down' || type === 'raised') {
+    sound[type](range.distance);
+    hud.monitor();
+  } else sound[type]?.(data);
+});
+
+// ——— Мышь ———
+let travelled = 0; // сколько мышь прошла с тех пор, как стреляют контроллером
+let running = false;
+let captured = false; // браузер отдал мышь целиком
+let moved = { x: 0, y: 0 };
+let wheel = { sum: 0, last: 0 };
+
+function setRunning(on) {
+  running = on;
+  weapon.gun.visible = on; // за окном результатов руки только мешают
+  document.body.classList.toggle('running', on);
+  range.release();
+  range.wantHold = false;
+  moved = { x: 0, y: 0 };
+  if (on) {
+    hud.monitor();
+    document.activeElement?.blur();
+  } else hud.console();
+}
+
+// Просит браузер отдать мышь целиком. Сразу после Esc он отказывает около секунды,
+// поэтому попытка повторяется при каждом нажатии, пока не получится.
+async function capture() {
+  const canvas = eye.renderer.domElement;
+  try {
+    // Без системного ускорения указателя движение руки и прицела совпадает.
+    await canvas.requestPointerLock({ unadjustedMovement: true });
+  } catch (e) {
+    if (e.name === 'NotSupportedError') await canvas.requestPointerLock()?.catch(() => {});
+  }
+  captured = Boolean(document.pointerLockElement);
+}
+
+async function begin() {
+  sound.start();
+  if (device === 'mouse') await capture();
+  if (range.lowered) range.body.aim.y = -0.05;
+  explainEyes();
+  setRunning(true);
+}
+
+function stop() {
+  if (document.pointerLockElement) document.exitPointerLock();
+  setRunning(false);
+}
+
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && captured && running) setRunning(false);
+});
+document.addEventListener('mousemove', (e) => {
+  if (!running) return;
+  // Задетая мышь не должна переключать подсказки.
+  if (device === 'pad' && (travelled += Math.hypot(e.movementX, e.movementY)) > 60) useDevice('mouse');
+  moved.x += e.movementX;
+  moved.y += e.movementY;
+});
+document.addEventListener('mousedown', (e) => {
+  if (!running) return;
+  e.preventDefault();
+  useDevice('mouse');
+  sound.start(); // если начали с контроллера, браузер ждал щелчка, чтобы включить звук
+  if (!captured) capture();
+  if (e.button === 0) range.press();
+  if (e.button === 1) toggleEyes();
+  if (e.button === 2) {
+    if (range.lowered) stop();
+    else range.wantHold = true;
+  }
+});
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 0) range.release();
+  if (e.button === 2) range.wantHold = false;
+});
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('keydown', (e) => {
+  if (running && e.code === 'KeyF' && !e.repeat) toggleLamp();
+});
+window.addEventListener('blur', () => running && stop());
+document.addEventListener('wheel', (e) => {
+  if (!running) return;
+  // Трекпад шлёт много мелких событий: копим их до одного шага.
+  if (e.timeStamp - wheel.last > 250) wheel.sum = 0;
+  wheel.last = e.timeStamp;
+  wheel.sum += e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+  if (Math.abs(wheel.sum) < 40) return;
+  setPull(settings.pull + (wheel.sum < 0 ? 1 : -1));
+  wheel.sum = 0;
+}, { passive: true });
+
+// ——— Контроллер ———
+const LOWERED = -0.3, LOWERING = 1.3; // куда опускают пистолет, рад, и как быстро, рад/с
+let raiseTo = null; // куда вернуть руки после отдыха
+let heading = null; // куда руки едут сами по кнопке B
+
+function useDevice(name) {
+  if (device === name) return;
+  device = name;
+  travelled = 0;
+  if (name === 'mouse' && range.finger !== null) range.squeeze(0);
+  showDevice();
+}
+
+function applyPad(dt) {
+  const input = document.hasFocus() ? pad.read() : null;
+  showDevice(Boolean(pad.device));
+  if (!input) {
+    // Контроллер отключился или окно ушло в фон: палец и дыхание отпускаем.
+    if (device === 'pad') {
+      if (running) stop();
+      useDevice('mouse');
+    }
+    return;
+  }
+  if (input.active) useDevice('pad');
+  if (device !== 'pad') return;
+  const { pressed, turn } = input;
+  if (!running) {
+    if (go.disabled) return;
+    if (pressed.has('a') || pressed.has('menu')) begin();
+    else if (pressed.has('x') && range.shots.length) fresh();
+    else choose(pressed);
+    return;
+  }
+  if (pressed.has('menu')) return stop();
+  if (pressed.has('y')) toggleEyes();
+  if (pressed.has('up')) toggleLamp();
+  if (pressed.has('x')) range.reload();
+  const { aim } = range.body;
+  if (pressed.has('b')) {
+    if (range.lowered) heading = raiseTo ?? 0;
+    else {
+      raiseTo = aim.y;
+      heading = LOWERED;
+    }
+  }
+  if (turn.x || turn.y) {
+    if (Math.abs(turn.y) > 0.1) heading = null; // руку повёл стик
+    range.turnAim(turn.x * settings.stick * dt, turn.y * settings.stick * dt);
+  }
+  if (heading !== null) {
+    const left = heading - aim.y, step = LOWERING * dt;
+    range.turnAim(0, Math.max(-step, Math.min(step, left)));
+    if (Math.abs(left) <= step) heading = null;
+  }
+  range.squeeze(input.squeeze);
+  range.wantHold = input.breath;
+}
+
+// Настройки с крестовины: вверх и вниз — строка, влево и вправо — значение.
+let row = null;
+function choose(pressed) {
+  const step = pressed.has('down') - pressed.has('up'), turn = pressed.has('right') - pressed.has('left');
+  if (!step && !turn) return;
+  const fields = [...form.elements].filter((e) => e.matches('select, input') && !e.disabled && e.offsetParent);
+  const at = fields.findIndex((e) => e.name === row);
+  if (step || at < 0) row = fields[at < 0 ? 0 : (at + step + fields.length) % fields.length].name;
+  else {
+    const field = fields[at];
+    if (field.type === 'checkbox') field.checked = !field.checked;
+    else if (field.type === 'range') turn > 0 ? field.stepUp() : field.stepDown();
+    else {
+      const free = [...field.options].filter((o) => !o.disabled);
+      field.value = free[(free.findIndex((o) => o.selected) + turn + free.length) % free.length].value;
+    }
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  for (const label of form.querySelectorAll('label')) label.classList.toggle('on', label.contains(form.elements[row]));
+  form.elements[row].scrollIntoView({ block: 'nearest' });
+}
+
+// Нажатие на контроллере браузер не считает разрешением на звук, а щелчок и клавишу считает.
+for (const type of ['mousedown', 'keydown']) document.addEventListener(type, () => document.body.classList.add('touched'));
+
+// Подсказки и кнопки под то, что в руках.
+let shown = '';
+function showDevice(connected = Boolean(pad.device)) {
+  const state = `${device} ${connected}`;
+  if (state === shown) return;
+  shown = state;
+  document.body.classList.toggle('with-pad', connected);
+  document.body.classList.toggle('by-pad', device === 'pad');
+}
+
+// Прикрыть или открыть второй глаз; какой глаз ведущий, помним между переключениями.
+let leading = settings.eyes === 'left' ? 'left' : 'right';
+let tipUntil = 0; // до какого момента показывать, почему двоится
+const explainEyes = () => { tipUntil = settings.eyes === 'one' ? 0 : performance.now() + 10000; };
+function toggleEyes() {
+  settings.eyes = settings.eyes === 'one' ? leading : 'one';
+  explainEyes();
+  showSettings();
+  save();
+}
+
+function toggleLamp() {
+  if (range.pistol.fitted.light === 'none') return;
+  settings.lamp = !settings.lamp;
+  sound.wall();
+  showLight();
+  save();
+}
+
+// Яркость зала и фонарь. В темноте глаз привыкает, но не до конца.
+function showLight() {
+  setHall(settings.hall);
+  eye.renderer.toneMappingExposure = 0.95 * settings.hall ** -0.35;
+  weapon.shine(settings.lamp, gear.light.light.candela);
+}
+
+function setPull(index) {
+  settings.pull = Math.max(0, Math.min(PULL_TIMES.length - 1, index));
+  range.pullTime = PULL_TIMES[settings.pull];
+  save();
+}
+
+// Медленное движение точное, быстрое — размашистое.
+function applyMouse(dt) {
+  if (!moved.x && !moved.y) return;
+  const speed = Math.hypot(moved.x, moved.y) / dt;
+  const gain = 0.00016 * settings.sensitivity * Math.min(5, 1 + (speed / 900) ** 1.3);
+  range.turnAim(moved.x * gain, -moved.y * gain);
+  moved = { x: 0, y: 0 };
+}
+
+// ——— Настройки ———
+const form = document.getElementById('settings');
+const save = () => localStorage.setItem(STORE, JSON.stringify(settings));
+
+const TEXT = ['target', 'pistol', 'sight', 'muzzle', 'light', 'trigger', 'level', 'focus', 'eyes', 'language']; // остальные — числа
+const DISTANCES = [5, 7, 10, 15, 25];
+const CHOICES = { target: Object.keys(targets), level: Object.keys(levels), focus: ['front', 'target'], eyes: ['one', 'right', 'left'], hall: [1, 0.25, 0.03] };
+const options = (name, list) => form.elements[name].replaceChildren(...list.map(([value, text]) => new Option(text, value)));
+const named = (name, ids) => options(name, ids.map((id) => [id, t(`${name}.${id}`)]));
+function fillLists() {
+  for (const [name, ids] of Object.entries(CHOICES)) named(name, ids);
+  options('distance', DISTANCES.map((d) => [d, meters(d)]));
+  options('pistol', Object.values(pistols).map((p) => [p.id, t(`pistol.${p.id}`)]));
+  options('language', Object.entries(LANGUAGES).map(([code, { name }]) => [code, name]));
+}
+fillLists();
+
+// Что стоит на пистолете и что из этого вышло. Чего пистолет не принимает, того в списках нет.
+function showGear() {
+  const { pistol } = range;
+  for (const [slot, list] of Object.entries(pistol.slots)) {
+    named(slot, list);
+    form.elements[slot].value = pistol.fitted[slot];
+    form.elements[slot].disabled = list.length < 2;
+  }
+  const { trigger, doubleAction, body, rise } = pistol;
+  const force = (p) => newtons(p.breakForce);
+  const rows = [
+    ['spec.mass', grams(body.massLoaded)],
+    [doubleAction ? 'spec.triggers' : 'spec.trigger', doubleAction ? `${force(doubleAction)}, ${force(trigger)}` : force(trigger)],
+    ['spec.rise', percent(rise)],
+    ['spec.rounds', pistol.capacity],
+  ];
+  document.getElementById('specs').innerHTML = rows.map(([name, value]) => `<div><dt>${t(name)}</dt><dd>${value}</dd></div>`).join('');
+  document.body.classList.toggle('with-lamp', pistol.fitted.light !== 'none');
+  document.body.classList.toggle('with-dot', pistol.sights.kind === 'dot');
+  document.body.classList.toggle('with-hammer', Boolean(doubleAction));
+}
+
+function showSettings() {
+  for (const name of ['language', 'target', 'pistol', 'distance', 'level', 'focus', 'eyes', 'hall', 'ghost', 'shake', 'fov', 'sensitivity', 'stick', 'volume', 'muffs']) form.elements[name].value = settings[name];
+  showGear();
+  // Через коллиматор смотрят на мишень, выбора тут нет.
+  const dot = range.pistol.sights.kind === 'dot';
+  form.elements.focus.disabled = dot;
+  if (dot) form.elements.focus.value = 'target';
+  for (const option of form.elements.distance.options) option.disabled = Number(option.value) < (range.target.nearest ?? 0);
+  form.elements.distance.value = range.distance;
+  form.elements.panel.checked = settings.panel;
+  form.elements.ghostOut.value = percent(settings.ghost);
+  form.elements.ghost.disabled = settings.eyes === 'one';
+  form.elements.shakeOut.value = percent(settings.shake);
+  document.body.classList.toggle('no-panel', !settings.panel);
+  form.elements.fovOut.value = `${settings.fov}°`;
+  form.elements.sensitivityOut.value = number(settings.sensitivity, 1);
+  form.elements.stickOut.value = number(settings.stick, 1);
+  form.elements.volumeOut.value = percent(settings.volume);
+  form.elements.muffsOut.value = settings.muffs ? percent(settings.muffs) : t('muffs.off');
+}
+form.addEventListener('input', (e) => {
+  const { name, value, type, checked } = e.target;
+  settings[name] = type === 'checkbox' ? checked : TEXT.includes(name) ? value : Number(value);
+  if (name === 'distance' || name === 'target') {
+    range.newTarget({ target: targets[settings.target], distance: settings.distance });
+    hud.console();
+  }
+  if (name in gear || name === 'pistol') equip();
+  if (name === 'language') {
+    translate();
+    fillLists();
+    hud.console();
+    hud.monitor();
+  }
+  if (name === 'hall') showLight();
+  if (name === 'level') range.body.level = levels[value];
+  if (name === 'shake') range.body.shake = settings.shake;
+  if (name === 'eyes' && value !== 'one') leading = value;
+  if (name === 'volume') sound.setVolume(settings.volume);
+  if (name === 'muffs') sound.setMuffs(settings.muffs);
+  showSettings();
+  save();
+});
+
+// Берёт выбранный пистолет с обвесом. Пока модель грузится, на рубеж не выйти.
+let request = 0;
+async function equip() {
+  const mine = ++request;
+  const pistol = chosenPistol();
+  go.disabled = true;
+  go.textContent = t('fetching');
+  try {
+    const next = await armory.take(pistol);
+    if (mine !== request) return;
+    weapon = next;
+    range.equip(pistol);
+    range.newTarget();
+    showLight(); // до прогрева: с фонарём у каждой краски своя программа
+    warmUp();
+    hud.console();
+  } catch (error) {
+    if (mine !== request) return;
+    settings.pistol = range.pistol.id;
+    document.getElementById('results').textContent = t('fetching.failed', { error: error.message });
+  }
+  go.disabled = false;
+  showSettings();
+  save();
+}
+go.addEventListener('click', begin);
+function fresh() {
+  range.newTarget();
+  hud.console();
+}
+document.getElementById('fresh').addEventListener('click', fresh);
+window.addEventListener('resize', () => {
+  eye.resize();
+  if (!running) hud.console();
+});
+
+// ——— Кадр ———
+const matrix = new THREE.Matrix4();
+function place(object, pose, turn) {
+  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = turn;
+  const [x, y, z] = pose.point([0, 0, 0]);
+  matrix.set(m0, m1, m2, x + head.x, m3, m4, m5, y + head.y, m6, m7, m8, z + head.z, 0, 0, 0, 1);
+  matrix.decompose(object.position, object.quaternion, object.scale);
+}
+
+// Опущенный пистолет держат ниже глаз и почти ровно, поэтому затвор виден сверху. Это только вид,
+// на линии прицеливания поправка равна нулю.
+const DIP = 0.34, across = new THREE.Vector3(1, 0, 0);
+const wrist = new THREE.Vector3();
+function dip(gun) {
+  const angle = DIP * THREE.MathUtils.smoothstep(-range.body.aim.y, 0.16, 0.34);
+  if (!angle) return;
+  wrist.set(0, -0.075, 0.05).applyQuaternion(gun.quaternion).add(gun.position);
+  gun.position.sub(wrist).applyAxisAngle(across, angle).add(wrist);
+  gun.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(across, angle));
+}
+
+const WATCH = -0.47; // наклон головы при смене магазина, рад
+const GRIP = new THREE.Vector3(0, -0.11, 0);
+// Пистолет наведён на мишень: руки повёрнуты в её сторону, рад.
+const reaches = ({ x, y }) => {
+  const { plates: row } = range.target;
+  if (!row) return Math.hypot(x, y) < 0.075;
+  return Math.abs(x) < row.at(-1).x / range.distance + 0.05 && Math.abs(y - row[0].y / range.distance) < 0.06;
+};
+const beyond = (v, dead) => Math.sign(v) * Math.max(0, Math.abs(v) - dead);
+let look = { x: 0, y: 0 };
+const gaze = new THREE.Vector3(); // точка, на которую смотрит стрелок
+
+function frame(dt) {
+  applyPad(dt);
+  if (running) {
+    applyMouse(dt);
+    // Пламя горит пару миллисекунд, но глаз видит его ещё около 60: первый кадр целиком, дальше гаснет.
+    flash = Math.max(0, flash - dt / 0.06);
+    range.advance(dt);
+    casings.update(dt);
+    nod.v += (-500 * nod.a - 32 * nod.v) * dt;
+    nod.a += nod.v * dt;
+  }
+  const pose = range.gun();
+  place(weapon.gun, pose, pose.turn);
+  dip(weapon.gun);
+  const armsOnly = range.gun({ withoutWrist: true });
+  place(weapon.arms, armsOnly, armsOnly.turn);
+  const { slide, trigger, change, magazine } = range;
+  weapon.update({ slide, trigger, change, magazine, flash, away: range.lowered || Boolean(change), head, aim: range.body.aim }, dt);
+
+  // Голова смотрит на мишень и поворачивается, только если руки ушли далеко.
+  // Пистолет опущен — смотрим вниз, на руки и стол.
+  const aim = range.body.aim;
+  const goal = { x: beyond(aim.x, 0.05), y: aim.y > 0 ? beyond(aim.y, 0.05) : (range.lowered ? 1.2 : 0.62) * beyond(aim.y, 0.08) };
+  // Меняют магазин — смотрим на него.
+  const { busy } = weapon.reload;
+  goal.x += (aim.x - goal.x) * busy;
+  goal.y += (WATCH - goal.y) * busy;
+  const k = Math.min(1, dt / 0.15);
+  look.x += (goal.x - look.x) * k;
+  look.y += (goal.y - look.y) * k;
+  eye.camera.rotation.set(look.y + nod.a, -look.x, 0);
+
+  const aiming = reaches(aim);
+  const onHands = busy > 0.3;
+  const down = range.lowered || onHands;
+  const { sights } = range.pistol;
+  const onFront = (settings.focus === 'front' && sights.kind !== 'dot' && aiming) || down; // опустил — смотришь на руки
+  const focus = 1 / (onHands ? gaze.copy(GRIP).applyMatrix4(weapon.gun.matrixWorld).distanceTo(head) : onFront ? shooter.eyeToRearSight + sights.radius : range.distance);
+  if (onHands) { /* взгляд уже на рукоятке */ } else if (onFront) gaze.fromArray(pose.point([0, 0, -sights.radius])).add(head);
+  else gaze.set(range.plates ? aim.x * range.distance : 0, head.y, -range.distance);
+  hung.update(range);
+  hung.soften(eye.blurAt(range.distance));
+  eye.render(scene, { focus, at: gaze, fov: down ? Math.max(settings.fov, 46) : settings.fov, eyes: settings.eyes, ghost: settings.ghost }, dt);
+  if (running) {
+    const silent = sound.ctx && sound.ctx.state !== 'running';
+    hud.status({
+      pullIndex: settings.pull, eyes: settings.eyes, device, captured,
+      tip: silent && device === 'pad' ? t('hint.sound') : performance.now() < tipUntil ? t(`hint.eyes.${range.pistol.sights.kind === 'dot' ? 'target' : settings.focus}`) : '',
+      lamp: range.pistol.fitted.light === 'none' ? null : settings.lamp,
+    });
+    if (settings.panel) fingerPanel.draw(range);
+  }
+}
+
+// Видеокарта готовит вещь, когда рисует её впервые, и на это уходит кадр-другой. Показываем ей
+// вспышку, гильзу и стол с полом под заставкой, иначе запнутся первый выстрел и первая смена магазина.
+function warmUp() {
+  const { fov } = eye;
+  eye.fov = 110;
+  look.y = -0.4;
+  range.slide.travel = 0.03; // видно патроны в окне затвора
+  weapon.gun.visible = true;
+  weapon.fire();
+  flash = 1;
+  casings.eject(new THREE.Vector3(0, head.y, -2));
+  frame(0.001); // лежащая гильза
+  casings.update(0.001);
+  frame(0.001); // летящая, смазанная
+  casings.clear();
+  eye.fov = fov;
+  look.y = 0;
+  range.slide.travel = 0;
+  flash = 0;
+  weapon.gun.visible = false;
+}
+
+const pace = new Pace();
+let previous = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - previous) / 1000));
+  const ratio = window.app.frozen || document.hidden ? undefined : pace.next(now - previous, eye.renderer.getPixelRatio());
+  previous = now;
+  if (ratio) {
+    eye.ratio = ratio;
+    eye.resize();
+  }
+  if (!window.app.frozen) frame(dt);
+  requestAnimationFrame(loop);
+}
+
+// Для отладки из консоли браузера: app.frozen = true, дальше кадры вручную — app.frame(0.01).
+window.app = { range, eye, scene, settings, frame, setRunning, get weapon() { return weapon; }, sound, marks, pad, frozen: false };
+
+hang();
+showLight();
+warmUp();
+showSettings();
+sound.setVolume(settings.volume);
+sound.setMuffs(settings.muffs);
+hud.console();
+requestAnimationFrame(loop);

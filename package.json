@@ -1,0 +1,12 @@
+{
+  "name": "range-sim",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pistol aiming and firing simulator at an indoor range",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test test/",
+    "groups": "node test/groups.mjs"
+  },
+  "license": "MIT"
+}
