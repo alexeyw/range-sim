@@ -52,18 +52,57 @@
     <button type="button" data-act="level" class="tilt-only" data-t="touch.level"></button>
   </section>
 
+  <aside id="coach" aria-live="polite">
+    <p class="count"></p>
+    <h2></h2>
+    <svg class="iron-only"><use href="#sight-iron"/></svg>
+    <svg class="dot-only"><use href="#sight-dot"/></svg>
+    <p class="text"></p>
+    <p class="note"></p>
+    <i><u></u></i>
+    <p class="skip"></p>
+    <button type="button" class="touch-only plain" data-t="lesson.skip"></button>
+  </aside>
+
+  <svg id="drawings" aria-hidden="true">
+    <symbol id="sight-iron" viewBox="0 0 290 160">
+      <rect class="paper" width="290" height="160" rx="6"/>
+      <circle class="black" cx="110" cy="62" r="40"/>
+      <path class="rear" d="M58 128V70q0-8 8-8h30v34h28V62h30q8 0 8 8v58z"/>
+      <rect class="front" x="102" y="62" width="16" height="34"/>
+      <path class="lead" d="M146 42l36-12M160 100h22M110 90v48"/>
+      <text x="187" y="34" data-t="part.target"></text>
+      <text x="187" y="104" data-t="part.rear"></text>
+      <text x="110" y="152" text-anchor="middle" data-t="part.front"></text>
+    </symbol>
+    <symbol id="sight-dot" viewBox="0 0 290 160">
+      <rect class="paper" width="290" height="160" rx="6"/>
+      <circle class="black" cx="145" cy="78" r="40"/>
+      <rect class="window" x="85" y="18" width="120" height="112" rx="26"/>
+      <circle class="dot" cx="145" cy="78" r="5"/>
+    </symbol>
+  </svg>
+
   <section id="console">
     <div class="sheet">
       <div class="face">
         <h1 id="console-title" data-t="title"></h1>
+        <div id="intro">
+          <p data-t="intro"></p>
+          <svg class="iron-only"><use href="#sight-iron"/></svg>
+          <svg class="dot-only"><use href="#sight-dot"/></svg>
+          <p class="mouse-only quiet" data-t="intro.mouse"></p>
+        </div>
         <canvas id="console-face"></canvas>
         <p class="legend"><span><i class="calm"></i><span data-t="legend.calm"></span></span> <span><i class="near"></i><span data-t="legend.near"></span></span> <span><i class="last"></i><span data-t="legend.last"></span></span></p>
         <div class="buttons">
           <button id="go" type="button"></button>
           <button id="fresh" type="button" class="plain" data-t="fresh" hidden></button>
+          <button id="other" type="button" class="plain"></button>
         </div>
         <label class="check touch-only"><input name="tilt" type="checkbox" form="settings"> <span data-t="tilt"></span></label>
         <p id="unlock" data-t="unlock"></p>
+        <label class="language"><span data-t="language"></span><select name="language" form="settings"></select></label>
       </div>
       <div class="side">
         <div id="help">
@@ -77,11 +116,15 @@
           <p class="hammer-only" data-t="how.hammer"></p>
           <p class="plates-only" data-t="how.plates"></p>
           <dl class="mouse-only">
-            <dt data-t="key.left"></dt><dd data-t="does.press"></dd>
-            <dt data-t="key.right"></dt><dd data-t="does.breath"></dd>
-            <dt data-t="key.wheel"></dt><dd data-t="does.wheel"></dd>
-            <dt class="lamp-only">F</dt><dd class="lamp-only" data-t="does.lamp"></dd>
-            <dt data-t="key.lower"></dt><dd data-t="does.lower"></dd>
+            <dt data-t="key.move"></dt><dd data-t="does.aim"></dd>
+            <dt data-t="key.fire"></dt><dd data-t="does.press"></dd>
+            <dt data-t="key.breath"></dt><dd data-t="does.breath"></dd>
+            <dt><kbd>R</kbd></dt><dd data-t="does.reload"></dd>
+            <dt><kbd>E</kbd></dt><dd data-t="does.eyes"></dd>
+            <dt class="lamp-only"><kbd>F</kbd></dt><dd class="lamp-only" data-t="does.lamp"></dd>
+            <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd data-t="does.rest"></dd>
+            <dt data-t="key.scroll"></dt><dd data-t="does.tempo"></dd>
+            <dt><kbd>Esc</kbd></dt><dd data-t="does.back"></dd>
           </dl>
           <dl class="pad-only">
             <dt>RT</dt><dd data-t="does.finger"></dd>
@@ -123,7 +166,6 @@
         <label><span data-t="volume"></span> <output name="volumeOut"></output><input name="volume" type="range" min="0" max="1" step="0.05"></label>
         <label><span data-t="muffs"></span> <output name="muffsOut"></output><input name="muffs" type="range" min="0" max="1" step="0.1"></label>
         <label class="check"><input name="panel" type="checkbox"> <span data-t="panel"></span></label>
-        <label><span data-t="language"></span><select name="language"></select></label>
       </form>
     </div>
   </section>

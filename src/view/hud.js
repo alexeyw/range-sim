@@ -2,11 +2,12 @@ import { explain } from '../sim/analysis.js';
 import { PULL_TIMES } from '../config/shooter.js';
 import { meters, millimeters, number, seconds, t } from '../words/index.js';
 import { drawFace } from './face.js';
+import { write } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
 
 // Очки и зоны на всех языках одни, а промах и пластины называются словом.
-const label = ({ label: l }) => (['miss', 'down', 'standing'].includes(l) ? t(l) : l);
+export const label = ({ label: l }) => (['miss', 'down', 'standing'].includes(l) ? t(l) : l);
 const verdict = (shot) => {
   const { cause, size, to } = explain(shot);
   return cause ? t('verdict', { cause: t(`cause.${cause}`), shift: shift(size, to) }) : t('clean');
@@ -83,8 +84,9 @@ function result({ target, plates, runs, summary: s }) {
 }
 
 export class Hud {
-  constructor(range) {
-    this.range = range;
+  // mode отвечает, что сейчас: new — игрок здесь впервые, lesson — идёт обучение, free — стреляет сам.
+  constructor(range, mode) {
+    Object.assign(this, { range, mode });
     this.chosen = null;
     $('pull-steps').innerHTML = PULL_TIMES.map(() => '<u></u>').join('');
     $('shots').addEventListener('mouseover', (e) => {
@@ -128,14 +130,15 @@ export class Hud {
     $('lamp').hidden = lamp === null;
     $('lamp-text').textContent = t(lamp ? 'lamp.on' : 'lamp.off');
     const { shots } = range;
-    $('hint').textContent = range.change ? ''
+    const taught = this.mode() === 'lesson'; // что делать, говорит карточка урока
+    write($('hint'), range.change ? ''
       : range.lowered ? t(`hint.${device}.lowered`)
       : range.slide.locked ? t(`hint.${device}.empty`)
       : tip ? tip
       : device === 'mouse' && !captured && shots.length < 2 ? t('hint.uncaptured')
       : shots.length < 2 && range.trigger.double && !range.trigger.hammer ? t('hint.double')
-      : shots.length < 3 ? t(`hint.${device}.first`)
-      : '';
+      : taught || device === 'touch' && shots.length > 2 ? ''
+      : t(`hint.${device}.${shots.length < 3 ? 'first' : 'idle'}`));
   }
 
   console() {
@@ -146,7 +149,10 @@ export class Hud {
     $('help').hidden = shots.length > 0;
     const [main, more] = result(range);
     $('console-title').textContent = shots.length ? main : t('title');
-    $('go').textContent = t(shots.length ? 'resume' : 'start');
+    const mode = this.mode();
+    document.body.classList.toggle('newcomer', mode === 'new');
+    $('go').textContent = t(mode === 'new' ? 'learn' : shots.length || mode === 'lesson' ? 'resume' : 'start');
+    $('other').textContent = t({ new: 'shoot', lesson: 'learn.stop', free: 'learn.again' }[mode]);
     $('fresh').hidden = !shots.length;
 
     const lines = [];

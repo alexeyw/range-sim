@@ -22,24 +22,32 @@ Gear changes how the pistol behaves, not only how it looks: mass, balance, muzzl
 
 You can shoot with one eye closed or both open. With both open you see double, as in real life: focus on the front sight and the target splits in two.
 
+The first visit starts with a lesson at the firing line: five short steps, each one ends when you have done it. You can skip it or take it again from the menu.
+
 The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Russian. It starts in your browser's language.
 
 ## Controls
 
-| Mouse | |
+| Mouse or trackpad, and keyboard | |
 | --- | --- |
 | move | your arms; the sights lag behind and settle |
-| hold left | pressure on the trigger; let go before the break and there is no shot |
-| hold right | hold your breath: it helps for 7 seconds, then the tremor grows |
-| wheel | how fast you press; click it to close or open the other eye |
-| move down | lower the pistol: left changes the magazine, right opens results and settings |
+| hold Space or left button | pressure on the trigger; let go before the break and there is no shot |
+| hold Shift or right button | hold your breath: it helps for 7 seconds, then the tremor grows |
+| R | change the magazine |
+| E or wheel click | close or open the other eye |
+| ↓, ↑ | lower the pistol to rest your arms, raise it |
+| wheel or two fingers | how fast you press |
 | F | weapon light |
+| Esc | results and settings |
+
+With the pistol lowered, the left button changes the magazine and the right one opens the results.
 
 | Controller | |
 | --- | --- |
 | RT, LT | trigger, breath |
 | either stick | aim |
 | X, Y, B | magazine, other eye, lower the pistol |
+| View | skip the lesson |
 | D-pad up | weapon light |
 | Menu | results and settings |
 
@@ -54,7 +62,7 @@ The phone works upright or on its side.
 
 ## What it needs
 
-A computer with a mouse or a controller, or a phone, and a browser with WebGL 2, AVIF and hardware acceleration. Tested in Chrome on a Mac and on one phone; Safari and Firefox on a computer are untested.
+A computer with a mouse, a trackpad or a controller, or a phone, and a browser with WebGL 2, AVIF and hardware acceleration. Tested in Chrome on a Mac and on one phone; Safari and Firefox on a computer are untested.
 
 The first load is 17 MB, on a phone 12 MB with smaller textures. Another pistol adds 2 MB, the hammer-fired one 7 MB. On an M1 Pro a 1920 × 1080 frame takes 7 ms. When the graphics card cannot keep up, the game lowers the resolution by itself.
 
@@ -66,7 +74,7 @@ It is a static page with nothing to install or build. Browsers do not load modul
 npm start
 ```
 
-Then open http://localhost:8795. `npm test` checks the physics, the phone controls and the translations.
+Then open http://localhost:8795. `npm test` checks the physics, the lesson, the phone controls and the translations.
 
 To play your copy on a phone in the same Wi-Fi network, run `npm run phone` and open the address it prints. Browsers report tilt only over https, so the server signs a certificate for itself (this needs `openssl`) and the phone warns you about it once.
 

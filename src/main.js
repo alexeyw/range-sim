@@ -13,7 +13,9 @@ import { Eye } from './view/eye.js';
 import { FingerPanel } from './view/finger.js';
 import { Pad } from './view/gamepad.js';
 import { handheld } from './view/handheld.js';
-import { Hud } from './view/hud.js';
+import { Hud, label } from './view/hud.js';
+import { write } from './view/keys.js';
+import { Coach, Lesson } from './view/lesson.js';
 import { Marks } from './view/marks.js';
 import { Pace } from './view/pace.js';
 import { buildRoom } from './view/room.js';
@@ -26,6 +28,7 @@ import { grams, LANGUAGES, meters, newtons, number, percent, preferred, speak, t
 const DEFAULTS = {
   target: 'issf25', pistol: 'fullsize', sight: 'stock', muzzle: 'none', light: 'none', trigger: 'stock', lamp: true, hall: 1,
   distance: 10, level: 'regular', focus: 'front', eyes: 'one', ghost: shooter.eyes.second, shake: 1, panel: true, fov: 24, sensitivity: 1, stick: 1, drag: 1, tilt: false, tiltGain: 0.5, volume: 0.8, muffs: 0.2, pull: DEFAULT_PULL,
+  learned: false, // обучение пройдено или пропущено
 };
 const STORE = 'range-sim';
 const settings = { ...DEFAULTS };
@@ -40,7 +43,7 @@ function translate() {
   speak(settings.language);
   document.documentElement.lang = LANGUAGES[settings.language].locale;
   document.title = t('title');
-  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+  for (const e of document.querySelectorAll('[data-t]')) write(e, t(e.dataset.t));
 }
 translate();
 const chosenPistol = () => assemble(pistols[settings.pistol], settings);
@@ -93,7 +96,10 @@ function hang() {
 const middle = () => ({ x: 0, y: range.plates ? Math.atan(range.target.plates[0].y / range.distance) : 0 });
 const sound = new Sound(recordings);
 const casings = new Casings(scene, (surface, n) => sound.casing(surface, n));
-const hud = new Hud(range);
+const lesson = new Lesson();
+const coach = new Coach(document.getElementById('coach'), lesson);
+const mode = () => (lesson.step ? 'lesson' : settings.learned || range.shots.length ? 'free' : 'new');
+const hud = new Hud(range, mode);
 const fingerPanel = new FingerPanel(document.getElementById('finger'));
 
 let flash = 0;
@@ -106,6 +112,7 @@ let device = hands; // чем управляли последним: mouse, touc
 range.on((type, data) => {
   if (device === 'pad') pad.rumble(type);
   if (device === 'touch') buzz(type);
+  lesson.hear(type, range.body.holding);
   if (type === 'shot') {
     const { shot } = data;
     hung.hit(shot);
@@ -179,12 +186,13 @@ async function begin() {
 }
 
 function stop() {
+  if (lesson.step === 'done') lesson.stop();
   if (document.pointerLockElement) document.exitPointerLock();
   setRunning(false);
 }
 
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && captured && running) setRunning(false);
+  if (!document.pointerLockElement && captured && running) stop();
 });
 document.addEventListener('mousemove', (e) => {
   if (!running || echo(e)) return;
@@ -211,8 +219,37 @@ document.addEventListener('mouseup', (e) => {
   if (e.button === 2) range.wantHold = false;
 });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ——— Клавиатура ———
+// С трекпадом неудобно держать кнопку и целиться, а нажать на колесо нечем: всё это есть и на клавишах.
+// Клавиша узнаётся по месту, а не по букве, поэтому раскладка не важна.
+const KEYS = {
+  Space: () => range.press(),
+  ShiftLeft: () => { range.wantHold = true; },
+  ShiftRight: () => { range.wantHold = true; },
+  KeyR: () => range.reload(),
+  KeyE: () => toggleEyes(),
+  KeyF: () => toggleLamp(),
+  ArrowDown: () => lower(true),
+  ArrowUp: () => lower(false),
+  Enter: () => endLesson(),
+  Escape: () => stop(),
+};
 document.addEventListener('keydown', (e) => {
-  if (running && e.code === 'KeyF' && !e.repeat) toggleLamp();
+  if (e.metaKey || e.ctrlKey || e.altKey) return; // Cmd+R — это обновить страницу
+  if (!running) {
+    if (e.code === 'Enter' && !go.disabled && !e.target.closest('button, select, input')) go.click();
+    return;
+  }
+  if (!KEYS[e.code]) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  useDevice('mouse');
+  KEYS[e.code]();
+});
+document.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') range.release();
+  if (e.key === 'Shift') range.wantHold = false;
 });
 window.addEventListener('blur', () => running && stop());
 document.addEventListener('visibilitychange', () => document.hidden && running && stop());
@@ -230,7 +267,17 @@ document.addEventListener('wheel', (e) => {
 // ——— Контроллер ———
 const LOWERED = -0.3, LOWERING = 1.3; // куда опускают пистолет, рад, и как быстро, рад/с
 let raiseTo = null; // куда вернуть руки после отдыха
-let heading = null; // куда руки едут сами по кнопке B
+let heading = null; // куда руки едут сами, когда пистолет опускают кнопкой
+function lower(on) {
+  if (on) raiseTo = range.body.aim.y;
+  heading = on ? LOWERED : raiseTo ?? middle().y;
+}
+function glide(dt) {
+  if (heading === null) return;
+  const left = heading - range.body.aim.y, step = LOWERING * dt;
+  range.turnAim(0, Math.max(-step, Math.min(step, left)));
+  if (Math.abs(left) <= step) heading = null;
+}
 
 function useDevice(name) {
   if (device === name) return;
@@ -256,36 +303,26 @@ function applyPad(dt) {
   const { pressed, turn } = input;
   if (!running) {
     if (go.disabled) return;
-    if (pressed.has('a') || pressed.has('menu')) begin();
+    if (pressed.has('a') || pressed.has('menu')) go.click();
     else if (pressed.has('x') && range.shots.length) fresh();
+    else if (pressed.has('y')) other.click();
     else choose(pressed);
     return;
   }
   const speed = settings.stick * dt;
-  act(input, { x: turn.x * speed, y: turn.y * speed }, Math.abs(turn.y) > 0.1, dt);
+  act(input, { x: turn.x * speed, y: turn.y * speed }, Math.abs(turn.y) > 0.1);
 }
 
 // Общее для контроллера и пальцев: кнопки, наводка, спуск, дыхание. led — руку ведут вверх или вниз нарочно.
-function act({ pressed, squeeze, breath }, turn, led, dt) {
+function act({ pressed, squeeze, breath }, turn, led) {
   if (pressed.has('menu')) return stop();
   if (pressed.has('y')) toggleEyes();
   if (pressed.has('up')) toggleLamp();
   if (pressed.has('x')) range.reload();
-  const { aim } = range.body;
-  if (pressed.has('b')) {
-    if (range.lowered) heading = raiseTo ?? 0;
-    else {
-      raiseTo = aim.y;
-      heading = LOWERED;
-    }
-  }
+  if (pressed.has('view')) endLesson();
+  if (pressed.has('b')) lower(!range.lowered);
   if (led) heading = null;
   if (turn.x || turn.y) range.turnAim(turn.x, turn.y);
-  if (heading !== null) {
-    const left = heading - aim.y, step = LOWERING * dt;
-    range.turnAim(0, Math.max(-step, Math.min(step, left)));
-    if (Math.abs(left) <= step) heading = null;
-  }
   range.squeeze(squeeze);
   range.wantHold = breath;
 }
@@ -315,7 +352,7 @@ function applyTouch(dt) {
   const input = touch.read(dt);
   const turn = { x: input.turn.x * settings.drag, y: input.turn.y * settings.drag };
   if (input.pressed.has('level')) tilt.hold(middle());
-  act(input, turn, Math.abs(turn.y) > 0.002, dt);
+  act(input, turn, Math.abs(turn.y) > 0.002);
   touch.show({ breath: touch.breath, y: settings.eyes !== 'one', b: range.lowered, up: settings.lamp });
   if (!tilting) return;
   if (heading !== null) parked = true;
@@ -405,6 +442,7 @@ function applyMouse(dt) {
   if (!moved.x && !moved.y) return;
   const speed = Math.hypot(moved.x, moved.y) / dt;
   const gain = 0.00016 * settings.sensitivity * Math.min(5, 1 + (speed / 900) ** 1.3);
+  if (Math.abs(moved.y) > 3) heading = null; // руку повели нарочно
   range.turnAim(moved.x * gain, -moved.y * gain);
   moved = { x: 0, y: 0 };
 }
@@ -520,7 +558,53 @@ async function equip() {
   showSettings();
   save();
 }
-go.addEventListener('click', begin);
+
+// ——— Обучение ———
+const other = document.getElementById('other');
+let swung = { x: 0, y: 0 }; // куда смотрели руки в прошлом кадре
+function learn() {
+  // Карточки говорят про чёрный круг, и попасть в него должно быть нетрудно.
+  if (settings.target !== 'issf25' || settings.distance > 10) {
+    Object.assign(settings, { target: 'issf25', distance: 10 });
+    range.newTarget({ target: targets.issf25, distance: 10 });
+    showSettings();
+  }
+  lesson.start();
+}
+function endLesson() {
+  if (!lesson.step) return;
+  lesson.stop();
+  learned();
+}
+function learned() {
+  if (settings.learned) return;
+  settings.learned = true;
+  save();
+}
+function teach(dt) {
+  const { aim } = range.body;
+  const point = lesson.step === 'sights' && !range.lowered ? range.aimPoint() : null;
+  lesson.update(dt, { swing: Math.hypot(aim.x - swung.x, aim.y - swung.y), off: point && Math.hypot(point.x, point.y), effort: range.trigger.effort });
+  swung = { x: aim.x, y: aim.y };
+  if (lesson.step === 'done') learned();
+  const dot = range.pistol.sights.kind === 'dot', last = range.shots.at(-1);
+  coach.draw({ device, tilting, dot, blurred: !dot && settings.focus === 'front', value: last ? label(last) : '' });
+}
+document.querySelector('#coach button').addEventListener('click', endLesson);
+go.addEventListener('click', () => {
+  if (mode() === 'new') learn();
+  begin();
+});
+other.addEventListener('click', () => {
+  if (lesson.step) {
+    endLesson();
+    hud.console();
+    return;
+  }
+  if (settings.learned || range.shots.length) learn();
+  learned();
+  begin();
+});
 function fresh() {
   range.newTarget();
   hud.console();
@@ -569,6 +653,7 @@ function frame(dt) {
   applyTouch(dt);
   if (running) {
     applyMouse(dt);
+    glide(dt);
     // Пламя горит пару миллисекунд, но глаз видит его ещё около 60: первый кадр целиком, дальше гаснет.
     flash = Math.max(0, flash - dt / 0.06);
     range.advance(dt);
@@ -616,6 +701,7 @@ function frame(dt) {
       lamp: range.pistol.fitted.light === 'none' ? null : settings.lamp,
     });
     if (settings.panel) fingerPanel.draw(range);
+    teach(dt);
   }
 }
 
@@ -656,7 +742,7 @@ function loop(now) {
 }
 
 // Для отладки из консоли браузера: app.frozen = true, дальше кадры вручную — app.frame(0.01).
-window.app = { range, eye, scene, settings, frame, setRunning, touch, tilt, get weapon() { return weapon; }, sound, marks, pad, frozen: false };
+window.app = { range, eye, scene, settings, frame, setRunning, touch, tilt, lesson, get weapon() { return weapon; }, sound, marks, pad, frozen: false };
 
 hang();
 showLight();

@@ -7,6 +7,7 @@ import { pistols } from '../src/config/pistols.js';
 import { levels } from '../src/config/shooter.js';
 import { targets } from '../src/config/targets.js';
 import { CAUSES, direction } from '../src/sim/analysis.js';
+import { STEPS } from '../src/view/lesson.js';
 import { LANGUAGES, meters, millimeters, percent, preferred, seconds, speak, t } from '../src/words/index.js';
 
 const all = Object.entries(LANGUAGES);
@@ -62,6 +63,13 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('hint.eyes', ['front', 'target']);
   add('stage', [...read('src/view/finger.js').match(/STAGES = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]));
   for (const device of ['mouse', 'pad', 'touch']) add(`hint.${device}`, ['lowered', 'empty', 'first']);
+  for (const device of ['mouse', 'pad']) add(`hint.${device}`, ['idle']);
+  add('lesson', STEPS);
+  for (const step of ['aim', 'press', 'breath', 'done']) add(`lesson.${step}`, ['mouse', 'pad', 'touch']);
+  add('lesson.aim', ['tilt']);
+  add('lesson.sights', ['iron', 'dot']);
+  add('lesson.result', ['text']);
+  add('lesson.skip', ['mouse', 'pad']);
   add('open.one', ['word']);
   add('open.two', ['word']);
   for (const key of Object.keys(russian)) assert.ok(used.has(key) || code.includes(`'${key}'`), `ключ ${key} никто не берёт`);

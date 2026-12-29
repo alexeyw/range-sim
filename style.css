@@ -78,6 +78,7 @@ body.by-pad #pull-steps { visibility: hidden; }
 body.with-pad .buttons button::after { margin-left: 8px; padding: 0 6px; border: 1px solid currentcolor; border-radius: 10px; font-size: 12px; opacity: 0.75; }
 body.with-pad #go:enabled::after { content: 'A'; }
 body.with-pad #fresh::after { content: 'X'; }
+body.with-pad #other::after { content: 'Y'; }
 #unlock { margin-top: 12px; font-size: 13px; color: var(--accent); }
 body:not(.with-pad) #unlock, body.touched #unlock { display: none; }
 form { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; align-content: start; gap: 10px 12px; font-size: 13px; color: var(--quiet); }
@@ -99,7 +100,8 @@ input:disabled { opacity: 0.4; }
 body.by-pad form label.on { color: var(--ink); outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .check { display: flex; gap: 6px; align-items: center; color: var(--ink); }
 .check input { accent-color: var(--accent); }
-.buttons { display: flex; gap: 10px; margin-top: 16px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.language { display: block; margin-top: 18px; max-width: 200px; font-size: 13px; color: var(--quiet); }
 button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 1px solid transparent; background: var(--accent); color: #1b1509; cursor: pointer; }
 button.plain { background: none; border-color: var(--edge); color: var(--ink); }
 button:hover { filter: brightness(1.1); }
@@ -113,6 +115,38 @@ button:hover { filter: brightness(1.1); }
   .face { max-width: 320px; }
   form { grid-template-columns: repeat(2, 1fr); }
   body:not(.by-touch) #hint { display: none; }
+}
+
+/* ——— Обучение ——— */
+kbd { display: inline-block; min-width: 1.7em; padding: 0 5px; font: 600 0.88em/1.5 inherit; font-family: inherit; text-align: center; color: var(--ink); background: #34373d; border: 1px solid #54585f; border-bottom-width: 2px; border-radius: 4px; text-shadow: none; }
+#drawings { position: absolute; width: 0; height: 0; }
+.paper { fill: #e8e3d3; } .black { fill: #17181a; } .front { fill: var(--accent); } .rear { fill: #42464d; stroke: #8b9098; stroke-width: 1.5; }
+.window { fill: none; stroke: #42464d; stroke-width: 9; } .dot { fill: #ff3b25; } .lead { fill: none; stroke: #8f8b7f; stroke-width: 1.5; }
+symbol text { font-size: 14px; fill: #2b2d31; }
+#intro svg, #coach svg { width: 100%; aspect-ratio: 290 / 160; margin: 4px 0 10px; }
+/* Кто здесь впервые, видит только главное: что это, как прицелиться и две кнопки. */
+#intro, body.newcomer :is(.side, #settings, #console-face, .legend) { display: none; }
+body.newcomer #intro { display: block; }
+body.newcomer .sheet { grid-template-columns: minmax(0, 420px); }
+body.newcomer .face { max-width: none; }
+#intro p { margin-bottom: 10px; }
+#intro .quiet { margin: 0; font-size: 13px; color: var(--quiet); }
+
+#coach { display: none; position: fixed; left: max(16px, calc(50% - 620px)); top: 50%; transform: translateY(-50%); width: 320px; padding: 16px 18px 14px; font-size: 16px; background: rgb(20 21 24 / 0.9); border-radius: 10px; pointer-events: none; }
+body.running[data-lesson] #coach { display: block; }
+body:not([data-lesson=sights]) #coach svg { display: none; }
+#coach h2 { font-size: 19px; margin-bottom: 6px; }
+#coach .count, #coach .skip { font-size: 13px; color: var(--quiet); }
+#coach .note { margin-top: 8px; font-size: 14px; color: var(--accent); }
+#coach :is(.count, .note, .skip):empty { display: none; }
+#coach i { display: block; height: 3px; margin: 14px 0 10px; background: var(--edge); border-radius: 2px; overflow: hidden; }
+#coach u { display: block; height: 100%; width: 0; background: var(--accent); }
+#coach button { pointer-events: auto; }
+body[data-lesson=done] #coach :is(.skip, button) { display: none; }
+/* То, про что говорит карточка, обведено. */
+body[data-lesson=press] #finger, body[data-lesson=result] #monitor, body[data-lesson=breath]:not(.by-touch) #status .gauge:nth-child(3), body[data-lesson=breath] #touch [data-act=breath] { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+@media (max-width: 1000px) {
+  #coach { top: 16px; transform: none; width: 280px; font-size: 15px; }
 }
 
 /* ——— Телефон ——— */
@@ -152,6 +186,15 @@ body.handheld #hint { margin: 0; max-width: 92vw; text-align: center; font-size:
 body.handheld #console { padding: 0; background: rgb(10 11 13 / 0.75); }
 body.handheld .sheet { border-radius: 0; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
 body.handheld #shots { max-height: none; }
+body[data-lesson] #touch p { visibility: hidden; }
+body.handheld #coach { z-index: 2; left: 8px; right: 8px; top: 70%; transform: none; width: auto; padding: 0 4px; font-size: 14px; line-height: 1.35; background: none; }
+body.handheld #coach h2 { font-size: 16px; margin-bottom: 3px; }
+body.handheld #coach :is(svg, .count) { display: none; }
+body.handheld #coach .note { margin-top: 4px; font-size: 13px; }
+body.handheld #coach i { margin: 8px 0; }
+/* Не внизу: там водят большими пальцами. */
+body.handheld #coach button { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: calc(216px + env(safe-area-inset-top)); min-height: 44px; max-width: 130px; padding: 6px 12px; font-size: 13px; line-height: 1.2; background: rgb(20 21 24 / 0.72); }
+body.handheld #coach i { margin-bottom: 0; }
 body.handheld select { font-size: 16px; } /* мельче — и iPhone приблизит страницу */
 @media (orientation: portrait) {
   body.handheld .sheet { width: 100%; min-height: 100%; align-content: start; }
@@ -162,6 +205,9 @@ body.handheld select { font-size: 16px; } /* мельче — и iPhone приб
   #touch [data-act=breath] { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); }
   #touch [data-act=level] { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); }
   body.handheld.running::after { display: none; }
+  body.handheld #coach { left: calc(8px + env(safe-area-inset-left)); right: auto; top: 112px; width: 236px; padding: 8px 10px; font-size: 13px; background: rgb(20 21 24 / 0.82); border-radius: 8px; }
+  body.handheld #coach button { left: calc(204px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); }
+  body.handheld.newcomer .sheet { min-height: 100%; }
   body.handheld #status { inset: calc(8px + env(safe-area-inset-top)) 0 auto; }
   body.handheld #hint { max-width: 44vw; }
   body.handheld #monitor { width: 108px; }
