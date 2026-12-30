@@ -190,7 +190,7 @@ body.handheld .sheet { border-radius: 0; padding: calc(16px + env(safe-area-inse
 body.handheld #shots { max-height: none; }
 body[data-lesson] #touch p { visibility: hidden; }
 body[data-lesson] #touch [data-act=a] { display: none; } /* в обучении лишняя, и на её месте «Пропустить» */
-body.handheld #coach { z-index: 2; left: 8px; right: 8px; top: 70%; transform: none; width: auto; padding: 0 4px; font-size: 14px; line-height: 1.35; background: none; }
+body.handheld #coach { z-index: 2; left: 8px; right: 8px; top: max(70%, calc(50% + 132px)); transform: none; width: auto; padding: 0 4px; font-size: 14px; line-height: 1.35; background: none; }
 body.handheld #coach h2 { font-size: 16px; margin-bottom: 3px; }
 body.handheld #coach :is(svg, .count) { display: none; }
 body.handheld #coach .note { margin-top: 4px; font-size: 13px; }
@@ -203,7 +203,15 @@ body.handheld select { font-size: 16px; } /* мельче — и iPhone приб
   #touch nav { grid-template-columns: repeat(2, auto); } /* в один столбец кнопки дошли бы до «Дыхания» */
 }
 @media (orientation: portrait) {
+  /* Панель у правого края, патроны строкой над ней: в один ряд с «Дыханием» они на узкий экран не влезают. */
+  body.handheld #finger, body.handheld.wide-target #finger { left: auto; right: calc(10px + env(safe-area-inset-right)); }
+  body.by-touch #status .gauge:nth-child(1) { display: flex; gap: 5px; align-items: baseline; top: calc(50% - 28px); }
   body.handheld .sheet { width: 100%; min-height: 100%; align-content: start; }
+}
+@media (orientation: portrait) and (max-width: 350px) {
+  #touch button { min-width: 68px; padding: 6px; font-size: 12px; }
+  #touch [data-act=a] { max-width: 84px; }
+  body.handheld #monitor { width: 108px; }
 }
 @media (orientation: landscape) {
   #touch .pull { left: 60%; top: 30%; }
