@@ -111,7 +111,7 @@ export class Hud {
     $('group').textContent = more;
   }
 
-  status({ pullIndex, eyes, device, captured, tip, lamp }) {
+  status({ pullIndex, eyes, focus, device, captured, tip, lamp }) {
     const { range } = this;
     const { heldFor, holding } = range.body;
     const { limit, comfortable } = range.shooter.breath;
@@ -127,6 +127,7 @@ export class Hud {
     const open = eyes === 'one' ? 'open.one' : 'open.two';
     $('eyes-text').textContent = t(open);
     $('eyes-word').textContent = t(`${open}.word`);
+    $('focus-text').textContent = t(`focus.${focus}`);
     $('lamp').hidden = lamp === null;
     $('lamp-text').textContent = t(lamp ? 'lamp.on' : 'lamp.off');
     const { shots } = range;
@@ -138,7 +139,7 @@ export class Hud {
       : device === 'mouse' && !captured && shots.length < 2 ? t('hint.uncaptured')
       : shots.length < 2 && range.trigger.double && !range.trigger.hammer ? t('hint.double')
       : taught || device === 'touch' && shots.length > 2 ? ''
-      : t(`hint.${device}.${shots.length < 3 ? 'first' : 'idle'}`));
+      : t(`hint.${device}.${shots.length < 3 ? 'first' : range.pistol.sights.kind === 'dot' ? 'idle' : 'iron'}`));
   }
 
   console() {

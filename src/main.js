@@ -229,6 +229,7 @@ const KEYS = {
   ShiftRight: () => { range.wantHold = true; },
   KeyR: () => range.reload(),
   KeyE: () => toggleEyes(),
+  KeyT: () => toggleFocus(),
   KeyF: () => toggleLamp(),
   ArrowDown: () => lower(true),
   ArrowUp: () => lower(false),
@@ -317,6 +318,7 @@ function applyPad(dt) {
 function act({ pressed, squeeze, breath }, turn, led) {
   if (pressed.has('menu')) return stop();
   if (pressed.has('y')) toggleEyes();
+  if (pressed.has('a')) toggleFocus();
   if (pressed.has('up')) toggleLamp();
   if (pressed.has('x')) range.reload();
   if (pressed.has('view')) endLesson();
@@ -353,7 +355,7 @@ function applyTouch(dt) {
   const turn = { x: input.turn.x * settings.drag, y: input.turn.y * settings.drag };
   if (input.pressed.has('level')) tilt.hold(middle());
   act(input, turn, Math.abs(turn.y) > 0.002);
-  touch.show({ breath: touch.breath, y: settings.eyes !== 'one', b: range.lowered, up: settings.lamp });
+  touch.show({ breath: touch.breath, y: settings.eyes !== 'one', a: settings.focus === 'target', b: range.lowered, up: settings.lamp });
   if (!tilting) return;
   if (heading !== null) parked = true;
   else if (parked && !range.lowered) {
@@ -408,10 +410,24 @@ function showDevice(connected = Boolean(pad.device)) {
 // Прикрыть или открыть второй глаз; какой глаз ведущий, помним между переключениями.
 let leading = settings.eyes === 'left' ? 'left' : 'right';
 let tipUntil = 0; // до какого момента показывать, почему двоится
-const explainEyes = () => { tipUntil = settings.eyes === 'one' ? 0 : performance.now() + 10000; };
+const explained = new Set(); // про какой взгляд уже рассказали: переводят его часто, каждый раз повторять незачем
+const explainEyes = () => {
+  tipUntil = settings.eyes === 'one' ? 0 : performance.now() + 10000;
+  if (tipUntil) explained.add(settings.focus);
+};
 function toggleEyes() {
   settings.eyes = settings.eyes === 'one' ? leading : 'one';
   explainEyes();
+  showSettings();
+  save();
+}
+
+// Перевести взгляд на мишень или обратно на мушку. Стрелки выбирают это под каждый выстрел: близко и быстро —
+// мишень, далеко и точно — мушка. Когда именно, решает игрок. Через коллиматор всегда смотрят на мишень.
+function toggleFocus() {
+  if (range.pistol.sights.kind === 'dot') return;
+  settings.focus = settings.focus === 'front' ? 'target' : 'front';
+  if (settings.eyes !== 'one' && !explained.has(settings.focus)) explainEyes();
   showSettings();
   save();
 }
@@ -696,7 +712,7 @@ function frame(dt) {
   if (running) {
     const silent = sound.ctx && sound.ctx.state !== 'running';
     hud.status({
-      pullIndex: settings.pull, eyes: settings.eyes, device, captured,
+      pullIndex: settings.pull, eyes: settings.eyes, focus: settings.focus, device, captured,
       tip: silent && device === 'pad' ? t('hint.sound') : performance.now() < noTilt ? t('hint.tilt') : performance.now() < tipUntil ? t(`hint.eyes.${range.pistol.sights.kind === 'dot' ? 'target' : settings.focus}`) : '',
       lamp: range.pistol.fitted.light === 'none' ? null : settings.lamp,
     });

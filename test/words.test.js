@@ -63,7 +63,7 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('hint.eyes', ['front', 'target']);
   add('stage', [...read('src/view/finger.js').match(/STAGES = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]));
   for (const device of ['mouse', 'pad', 'touch']) add(`hint.${device}`, ['lowered', 'empty', 'first']);
-  for (const device of ['mouse', 'pad']) add(`hint.${device}`, ['idle']);
+  for (const device of ['mouse', 'pad']) add(`hint.${device}`, ['idle', 'iron']);
   add('lesson', STEPS);
   for (const step of ['aim', 'press', 'breath', 'done']) add(`lesson.${step}`, ['mouse', 'pad', 'touch']);
   add('lesson.aim', ['tilt']);
@@ -96,4 +96,16 @@ test('числа, единицы и склонения по правилам я�
   assert.equal(percent(0.93), '93%');
   speak('zh');
   assert.equal(t('shots', { n: 5, distance: meters(10) }), '10米，共 5 发');
+});
+
+// Клавиши игра узнаёт по месту, а в справке они названы буквой. Совпадает это, только пока буква стоит
+// на одном месте в QWERTY, QWERTZ и AZERTY: на французской клавиатуре на месте Q нарисована A.
+test('буквенные клавиши одни и те же во всех раскладках и все названы в справке', () => {
+  const letters = [...read('src/main.js').matchAll(/^  Key([A-Z]):/gm)].map((m) => m[1]);
+  assert.ok(letters.length >= 4, `нашлись ${letters}`);
+  const page = read('index.html');
+  for (const letter of letters) {
+    assert.doesNotMatch(letter, /[QWAZYM]/, `клавиша ${letter} гуляет по раскладкам`);
+    assert.ok(page.includes(`<kbd>${letter}</kbd>`), `в справке нет клавиши ${letter}`);
+  }
 });

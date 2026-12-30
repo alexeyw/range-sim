@@ -22,6 +22,8 @@ Gear changes how the pistol behaves, not only how it looks: mass, balance, muzzl
 
 You can shoot with one eye closed or both open. With both open you see double, as in real life: focus on the front sight and the target splits in two.
 
+You can move your focus from the front sight to the target and back between shots, or while you press. The one you look at is sharp, the other is blurred.
+
 The first visit starts with a lesson at the firing line: five short steps, each one ends when you have done it. You can skip it or take it again from the menu.
 
 The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Russian. It starts in your browser's language.
@@ -35,6 +37,7 @@ The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Ru
 | hold Shift or right button | hold your breath: it helps for 7 seconds, then the tremor grows |
 | R | change the magazine |
 | E or wheel click | close or open the other eye |
+| T | look at the target or back at the front sight |
 | ↓, ↑ | lower the pistol to rest your arms, raise it |
 | wheel or two fingers | how fast you press |
 | F | weapon light |
@@ -47,6 +50,7 @@ With the pistol lowered, the left button changes the magazine and the right one 
 | RT, LT | trigger, breath |
 | either stick | aim |
 | X, Y, B | magazine, other eye, lower the pistol |
+| A | look at the target or back at the front sight |
 | View | skip the lesson |
 | D-pad up | weapon light |
 | Menu | results and settings |
@@ -56,7 +60,7 @@ With the pistol lowered, the left button changes the magazine and the right one 
 | left thumb | aim: slide anywhere outside the trigger area |
 | right thumb | trigger: slide down, and the pistol's trigger moves as far as your thumb does |
 | tilt | aim with the phone itself, if you tick it on the first screen; Center puts the sights back on the middle of the target |
-| buttons | menu, magazine, lower the pistol, other eye, breath, weapon light |
+| buttons | menu, magazine, lower the pistol, other eye, target focus, breath, weapon light |
 
 The phone works upright or on its side.
 
