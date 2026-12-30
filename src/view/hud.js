@@ -4,6 +4,7 @@ import { meters, millimeters, number, seconds, t } from '../words/index.js';
 import { drawFace } from './face.js';
 import { write } from './keys.js';
 import { drawPicture } from './picture.js';
+import { headline, walkTable } from './walk.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,6 +15,7 @@ const verdict = (shot) => {
   return cause ? t('verdict', { cause: t(`cause.${cause}`), shift: shift(size, to) }) : t('clean');
 };
 const shift = (size, to, digits) => t('shift', { size: millimeters(Math.abs(size), digits), to: t(`to.${to}`) });
+const astray = (shot) => shot.value !== shot.best; // не в лучшей зоне
 // Где стояла мушка или точка, словами и картинкой.
 const offset = ({ sight, dot, n }) => t(dot ? 'offset.dot' : 'offset.iron', { shot: n, ...apart(sight, dot ? 1 : 2) });
 const picture = (range, shot, close) => drawPicture(shot, range.pistol.sights, range.shooter.eyeToRearSight, { close, title: offset(shot) });
@@ -88,19 +90,39 @@ function result({ target, plates, runs, summary: s }) {
 }
 
 export class Hud {
-  // mode отвечает, что сейчас: new — игрок здесь впервые, lesson — идёт обучение, free — стреляет сам.
+  // mode отвечает, что сейчас: new — игрок здесь впервые, lesson — идёт обучение, walk — упражнение,
+  // free — стреляет сам.
   constructor(range, mode) {
     Object.assign(this, { range, mode });
     this.chosen = null;
+    this.forget();
     $('pull-steps').innerHTML = PULL_TIMES.map(() => '<u></u>').join('');
     $('shots').addEventListener('mouseover', (e) => {
       const n = Number(e.target.closest('li')?.dataset.n);
-      const shot = range.shots.find((s) => s.n === n);
+      const shot = (this.stage ?? range).shots.find((s) => s.n === n);
       if (shot && shot !== this.chosen) {
         this.chosen = shot;
         this.console();
       }
     });
+    $('walk').addEventListener('click', (e) => {
+      const { run, stage } = e.target.closest('button')?.dataset ?? {};
+      if (!run) return;
+      this.stage = this.runs[run].stages[stage];
+      this.console();
+      $('walk').querySelector('[aria-pressed=true]').focus();
+    });
+  }
+
+  // Итог упражнения: проходы для сравнения, последний первым, и каким взглядом повторить (again).
+  // Пока он на экране, мишень и список выстрелов под таблицей — про одну серию из него.
+  report(runs, again) {
+    const [{ stages }] = runs;
+    Object.assign(this, { runs, again, stage: stages.find((s) => s.shots.some(astray)) ?? stages.at(-1) });
+  }
+
+  forget() {
+    Object.assign(this, { runs: null, again: null, stage: null });
   }
 
   // Экран дорожки справа вверху.
@@ -112,7 +134,7 @@ export class Hud {
     $('last-sight').innerHTML = last ? picture(range, last, true) : '';
     $('last-cause').textContent = last ? verdict(last) : t('no.shots');
     const [main, more] = result(range);
-    $('sum').textContent = range.shots.length ? main : meters(range.distance);
+    $('sum').textContent = range.shots.length ? main : meters(range.goal);
     $('group').textContent = more;
   }
 
@@ -136,40 +158,47 @@ export class Hud {
     $('lamp').hidden = lamp === null;
     $('lamp-text').textContent = t(lamp ? 'lamp.on' : 'lamp.off');
     const { shots } = range;
-    const taught = this.mode() === 'lesson'; // что делать, говорит карточка урока
+    const mode = this.mode();
+    const taught = mode === 'lesson'; // что делать, говорит карточка урока
+    const first = shots.length < 3 && mode !== 'walk'; // в упражнении серии короткие, а игрок уже не новичок
     write($('hint'), range.change ? ''
       : range.lowered ? t(`hint.${device}.lowered`)
       : range.slide.locked ? t(`hint.${device}.empty`)
       : tip ? tip
-      : device === 'mouse' && !captured && shots.length < 2 ? t('hint.uncaptured')
+      : device === 'mouse' && !captured && first && shots.length < 2 ? t('hint.uncaptured')
       : shots.length < 2 && range.trigger.double && !range.trigger.hammer ? t('hint.double')
-      : taught || device === 'touch' && shots.length > 2 ? ''
-      : t(`hint.${device}.${shots.length < 3 ? 'first' : range.pistol.sights.kind === 'dot' ? 'idle' : 'iron'}`));
+      : taught || device === 'touch' && !first ? ''
+      : t(`hint.${device}.${first ? 'first' : range.pistol.sights.kind === 'dot' ? 'idle' : 'iron'}`));
   }
 
   console() {
-    const { range } = this;
-    const { shots, summary: s } = range;
-    if (!shots.includes(this.chosen)) this.chosen = shots.at(-1) ?? null;
-    plot($('console-face'), range, this.chosen);
+    const { range, runs, stage } = this;
+    const shown = stage ?? range;
+    const { shots, summary: s } = shown;
+    if (!shots.includes(this.chosen)) this.chosen = (stage && shots.find(astray)) ?? shots.at(-1) ?? null;
+    plot($('console-face'), shown, this.chosen);
     $('help').hidden = shots.length > 0;
-    const [main, more] = result(range);
-    $('console-title').textContent = shots.length ? main : t('title');
+    const [main, more] = result(shown);
     const mode = this.mode();
+    const run = runs?.find(({ stages }) => stages.includes(stage));
+    $('console-title').textContent = run ? headline(run) : shots.length ? main : t(mode === 'walk' ? 'walk' : 'title');
+    $('walk').innerHTML = run ? walkTable(runs, run, stage) : '';
     document.body.classList.toggle('newcomer', mode === 'new');
-    $('go').textContent = t(mode === 'new' ? 'learn' : shots.length || mode === 'lesson' ? 'resume' : 'start');
-    $('other').textContent = t({ new: 'shoot', lesson: 'learn.stop', free: 'learn.again' }[mode]);
-    $('fresh').hidden = !shots.length;
+    $('go').textContent = t(mode === 'new' ? 'learn' : range.shots.length || mode !== 'free' ? 'resume' : 'start');
+    $('other').textContent = t({ new: 'shoot', lesson: 'learn.stop', walk: 'walk.stop', free: 'learn.again' }[mode]);
+    $('fresh').hidden = !range.shots.length || mode === 'walk';
+    $('drill').hidden = mode !== 'free';
+    $('drill').textContent = t(this.again ? `walk.again.${this.again}` : 'walk');
 
     const lines = [];
     if (shots.length) {
-      lines.push([t('shots', { n: s.count, distance: meters(range.distance) }), more].filter(Boolean).join(' · '));
-      if (s.center && !range.plates) lines.push(t('center', apart(s.center)));
+      lines.push([t('shots', { n: s.count, distance: meters(shown.distance) }), more].filter(Boolean).join(' · '));
+      if (s.center && !shown.plates) lines.push(t('center', apart(s.center)));
     }
     $('results').replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
-    $('chosen').innerHTML = this.chosen ? `${picture(range, this.chosen, false)}<p>${offset(this.chosen)}</p>` : '';
+    $('chosen').innerHTML = this.chosen ? `${picture(shown, this.chosen, false)}<p>${offset(this.chosen)}</p>` : '';
     $('shots').innerHTML = shots
-      .map((shot) => `<li data-n="${shot.n}" class="${shot === this.chosen ? 'chosen' : ''}"><span>${shot.n}</span><b>${label(shot)}</b>${picture(range, shot, true)}<span>${verdict(shot)}</span></li>`)
+      .map((shot) => `<li data-n="${shot.n}" class="${shot === this.chosen ? 'chosen' : ''}"><span>${shot.n}</span><b>${label(shot)}</b>${picture(shown, shot, true)}<span>${verdict(shot)}</span></li>`)
       .reverse()
       .join('');
   }

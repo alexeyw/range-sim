@@ -70,6 +70,8 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('lesson.sights', ['iron', 'dot']);
   add('lesson.result', ['text']);
   add('lesson.skip', ['mouse', 'pad']);
+  add('walk.again', ['front', 'target']);
+  add('walk.way', ['front', 'target', 'mixed']);
   add('open.one', ['word']);
   add('open.two', ['word']);
   for (const key of Object.keys(russian)) assert.ok(used.has(key) || code.includes(`'${key}'`), `ключ ${key} никто не берёт`);

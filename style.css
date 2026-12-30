@@ -73,11 +73,21 @@ body.running #console { display: none; }
 .legend > span { display: inline-block; margin-right: 6px; }
 .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
 .calm { background: #4f9d69; } .near { background: #e0a33a; } .last { background: #e5573f; }
-h1 { font-size: 24px; line-height: 1.2; margin-bottom: 8px; font-weight: 600; }
+h1 { font-size: 24px; line-height: 1.2; margin-bottom: 8px; font-weight: 600; text-wrap: balance; }
 #help p { margin-bottom: 10px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
 dt { color: var(--accent); } dd { color: var(--ink); }
 #results { font-variant-numeric: tabular-nums; }
+/* Итог упражнения: в ячейке попадания в зону A, нажал — ниже эта серия. */
+#walk:not(:empty) { margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+#walk table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#walk th { padding: 4px 8px 4px 0; text-align: left; font-weight: 400; color: var(--quiet); }
+#walk thead th { font-size: 13px; line-height: 1.25; vertical-align: bottom; }
+#walk td { padding: 2px 4px 2px 0; }
+#walk button { width: 100%; padding: 4px 8px; font-weight: 400; text-align: left; color: var(--ink); background: #2a2d32; border-color: transparent; border-radius: 6px; }
+#walk button.short { color: var(--accent); font-weight: 600; }
+#walk button[aria-pressed=true] { border-color: var(--ink); }
+#walk p { margin-top: 8px; font-size: 14px; color: var(--quiet); }
 #results p + p { margin-top: 4px; color: var(--quiet); font-size: 14px; }
 #chosen { display: flex; gap: 12px; align-items: center; margin-top: 10px; font-size: 14px; color: var(--quiet); }
 #chosen .sight { flex: none; width: 150px; }
@@ -93,6 +103,7 @@ body.by-pad #pull-steps { visibility: hidden; }
 body.with-pad .buttons button::after { margin-left: 8px; padding: 0 6px; border: 1px solid currentcolor; border-radius: 10px; font-size: 12px; opacity: 0.75; }
 body.with-pad #go:enabled::after { content: 'A'; }
 body.with-pad #fresh::after { content: 'X'; }
+body.with-pad #drill::after { content: 'View'; }
 body.with-pad #other::after { content: 'Y'; }
 #unlock { margin-top: 12px; font-size: 13px; color: var(--accent); }
 body:not(.with-pad) #unlock, body.touched #unlock { display: none; }
@@ -157,7 +168,7 @@ body:not([data-lesson=sights]) #coach svg { display: none; }
 #coach i { display: block; height: 3px; margin: 14px 0 10px; background: var(--edge); border-radius: 2px; overflow: hidden; }
 #coach u { display: block; height: 100%; width: 0; background: var(--accent); }
 #coach button { pointer-events: auto; }
-body[data-lesson=done] #coach :is(.skip, button) { display: none; }
+body[data-lesson=done] #coach :is(.skip, button), body[data-lesson=walk] #coach button { display: none; }
 /* То, про что говорит карточка, обведено. */
 body[data-lesson=press] #finger, body[data-lesson=result] #monitor, body[data-lesson=breath]:not(.by-touch) #status .gauge:nth-child(3), body[data-lesson=breath] #touch [data-act=breath] { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 @media (max-width: 1000px) {
@@ -204,7 +215,7 @@ body.handheld #console { padding: 0; background: rgb(10 11 13 / 0.75); }
 body.handheld .sheet { border-radius: 0; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
 body.handheld #shots { max-height: none; }
 body[data-lesson] #touch p { visibility: hidden; }
-body[data-lesson] #touch [data-act=a] { display: none; } /* в обучении лишняя, и на её месте «Пропустить» */
+body[data-lesson]:not([data-lesson=walk]) #touch [data-act=a] { display: none; } /* в обучении лишняя, и на её месте «Пропустить» */
 body.handheld #coach { z-index: 2; left: 8px; right: 8px; top: max(70%, calc(50% + 132px)); transform: none; width: auto; padding: 0 4px; font-size: 14px; line-height: 1.35; background: none; }
 body.handheld #coach h2 { font-size: 16px; margin-bottom: 3px; }
 body.handheld #coach :is(svg, .count) { display: none; }
@@ -238,6 +249,11 @@ body.handheld select { font-size: 16px; } /* мельче — и iPhone приб
   body.handheld.running::after { display: none; }
   body.handheld #coach { left: calc(8px + env(safe-area-inset-left)); right: auto; top: 112px; width: 236px; padding: 8px 10px; font-size: 13px; background: rgb(20 21 24 / 0.82); border-radius: 8px; }
   body.handheld #coach button { left: calc(204px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); }
+  /* Карточка упражнения — полоской сверху: слева под кнопками место занято. Срочная подсказка встаёт вместо неё. */
+  body.handheld[data-lesson=walk] #coach { left: calc(204px + env(safe-area-inset-left)); right: calc(124px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); width: auto; padding: 6px 10px 8px; }
+  body.handheld[data-lesson=walk] #coach :is(h2, .text, .note) { display: inline; margin: 0 6px 0 0; }
+  body.handheld[data-lesson=walk] #coach i { margin: 6px 0 0; }
+  body.running[data-lesson=walk]:has(#hint:not(:empty)) #coach { display: none; }
   body.handheld.newcomer .sheet { min-height: 100%; }
   body.handheld #status { inset: calc(8px + env(safe-area-inset-top)) 0 auto; }
   body.handheld #hint { max-width: 40vw; }

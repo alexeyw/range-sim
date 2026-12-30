@@ -6,6 +6,7 @@ import { DEFAULT_PULL, levels, PULL_TIMES, shooter } from './config/shooter.js';
 import { targets } from './config/targets.js';
 import { assemble } from './sim/assemble.js';
 import { Range } from './sim/range.js';
+import { WalkBack } from './sim/walkback.js';
 import { Armory } from './view/armory.js';
 import { loadAssets } from './view/assets.js';
 import { Casings } from './view/brass.js';
@@ -15,7 +16,7 @@ import { Pad } from './view/gamepad.js';
 import { handheld } from './view/handheld.js';
 import { Hud, label } from './view/hud.js';
 import { write } from './view/keys.js';
-import { Coach, Lesson } from './view/lesson.js';
+import { Coach, Lesson, lessonCard } from './view/lesson.js';
 import { Marks } from './view/marks.js';
 import { Pace } from './view/pace.js';
 import { buildRoom } from './view/room.js';
@@ -23,6 +24,7 @@ import { loadSounds, Sound } from './view/sound.js';
 import { buildTarget } from './view/target.js';
 import { Tilt } from './view/tilt.js';
 import { buzz, Touch } from './view/touch.js';
+import { walkCard } from './view/walk.js';
 import { grams, LANGUAGES, meters, newtons, number, percent, preferred, speak, t } from './words/index.js';
 
 const DEFAULTS = {
@@ -88,7 +90,7 @@ function hang() {
   hung = built.get(target.id);
   hung.clear();
   hung.place(shooter.eyeHeight, range.distance);
-  Object.assign(range.body.aim, middle()); // руки сразу смотрят на мишень
+  if (!range.riding) Object.assign(range.body.aim, middle()); // руки сразу смотрят на мишень
   scene.add(hung.group);
   document.body.classList.toggle('wide-target', target.kind === 'plates');
 }
@@ -97,8 +99,9 @@ const middle = () => ({ x: 0, y: range.plates ? Math.atan(range.target.plates[0]
 const sound = new Sound(recordings);
 const casings = new Casings(scene, (surface, n) => sound.casing(surface, n));
 const lesson = new Lesson();
-const coach = new Coach(document.getElementById('coach'), lesson);
-const mode = () => (lesson.step ? 'lesson' : settings.learned || range.shots.length ? 'free' : 'new');
+const coach = new Coach(document.getElementById('coach'));
+const walk = new WalkBack(range, targets.ipsc, () => (range.pistol.sights.kind === 'dot' ? 'target' : settings.focus));
+const mode = () => (lesson.step ? 'lesson' : walk.on ? 'walk' : settings.learned || range.shots.length ? 'free' : 'new');
 const hud = new Hud(range, mode);
 const fingerPanel = new FingerPanel(document.getElementById('finger'));
 
@@ -129,6 +132,8 @@ range.on((type, data) => {
     casings.eject(new THREE.Vector3(x, y, z).add(head));
   } else if (type === 'target') {
     hang();
+    hud.forget();
+    showSettings();
     hud.monitor();
   } else if (type === 'down' || type === 'raised') {
     sound[type](range.distance);
@@ -152,6 +157,7 @@ function setRunning(on) {
   moved = { x: 0, y: 0 };
   touch.clear();
   if (on) {
+    hud.forget();
     hud.monitor();
     document.activeElement?.blur();
   } else hud.console();
@@ -305,7 +311,8 @@ function applyPad(dt) {
   if (!running) {
     if (go.disabled) return;
     if (pressed.has('a') || pressed.has('menu')) go.click();
-    else if (pressed.has('x') && range.shots.length) fresh();
+    else if (pressed.has('x') && !fresh.hidden) fresh.click();
+    else if (pressed.has('view') && !drill.hidden) drill.click();
     else if (pressed.has('y')) other.click();
     else choose(pressed);
     return;
@@ -486,8 +493,10 @@ function showGear() {
   for (const [slot, list] of Object.entries(pistol.slots)) {
     named(slot, list);
     form.elements[slot].value = pistol.fitted[slot];
-    form.elements[slot].disabled = list.length < 2;
+    form.elements[slot].disabled = walk.on || list.length < 2;
   }
+  // Посреди упражнения условия не меняют: иначе серии не сравнить.
+  for (const name of ['target', 'distance', 'pistol', 'level', 'shake']) form.elements[name].disabled = walk.on;
   const { trigger, doubleAction, body, rise } = pistol;
   const force = (p) => newtons(p.breakForce);
   const rows = [
@@ -504,13 +513,14 @@ function showGear() {
 
 function showSettings() {
   for (const name of ['language', 'target', 'pistol', 'distance', 'level', 'focus', 'eyes', 'hall', 'ghost', 'shake', 'fov', 'sensitivity', 'stick', 'drag', 'tiltGain', 'volume', 'muffs']) form.elements[name].value = settings[name];
+  form.elements.target.value = range.target.id; // в упражнении мишень своя
   showGear();
   // Через коллиматор смотрят на мишень, выбора тут нет.
   const dot = range.pistol.sights.kind === 'dot';
   form.elements.focus.disabled = dot;
   if (dot) form.elements.focus.value = 'target';
   for (const option of form.elements.distance.options) option.disabled = Number(option.value) < (range.target.nearest ?? 0);
-  form.elements.distance.value = range.distance;
+  form.elements.distance.value = range.goal;
   form.elements.panel.checked = settings.panel;
   form.elements.tilt.checked = settings.tilt;
   document.body.classList.toggle('with-tilt', settings.tilt);
@@ -529,7 +539,7 @@ document.getElementById('console').addEventListener('input', (e) => {
   const { name, value, type, checked } = e.target;
   settings[name] = type === 'checkbox' ? checked : TEXT.includes(name) ? value : Number(value);
   if (name === 'distance' || name === 'target') {
-    range.newTarget({ target: targets[settings.target], distance: settings.distance });
+    chosenTarget();
     hud.console();
   }
   if (name in gear || name === 'pistol') equip();
@@ -549,6 +559,8 @@ document.getElementById('console').addEventListener('input', (e) => {
   save();
 });
 
+const chosenTarget = () => range.newTarget({ target: targets[settings.target], distance: settings.distance });
+
 // Берёт выбранный пистолет с обвесом. Пока модель грузится, на рубеж не выйти.
 let request = 0;
 async function equip() {
@@ -561,7 +573,7 @@ async function equip() {
     if (mine !== request) return;
     weapon = next;
     range.equip(pistol);
-    range.newTarget();
+    chosenTarget();
     showLight(); // до прогрева: с фонарём у каждой краски своя программа
     warmUp();
     hud.console();
@@ -576,7 +588,7 @@ async function equip() {
 }
 
 // ——— Обучение ———
-const other = document.getElementById('other');
+const [other, fresh, drill] = ['other', 'fresh', 'drill'].map((id) => document.getElementById(id));
 let swung = { x: 0, y: 0 }; // куда смотрели руки в прошлом кадре
 function learn() {
   // Карточки говорят про чёрный круг, и попасть в него должно быть нетрудно.
@@ -604,7 +616,7 @@ function teach(dt) {
   swung = { x: aim.x, y: aim.y };
   if (lesson.step === 'done') learned();
   const dot = range.pistol.sights.kind === 'dot', last = range.shots.at(-1);
-  coach.draw({ device, tilting, dot, blurred: !dot && settings.focus === 'front', value: last ? label(last) : '' });
+  coach.draw(walk.on ? walkCard(walk) : lesson.step ? lessonCard(lesson, { device, tilting, dot, blurred: !dot && settings.focus === 'front', value: last ? label(last) : '' }) : null);
 }
 document.querySelector('#coach button').addEventListener('click', endLesson);
 go.addEventListener('click', () => {
@@ -617,15 +629,42 @@ other.addEventListener('click', () => {
     hud.console();
     return;
   }
+  if (walk.on) {
+    endWalk(walk.stop());
+    hud.console();
+    return;
+  }
   if (settings.learned || range.shots.length) learn();
   learned();
   begin();
 });
-function fresh() {
+fresh.addEventListener('click', () => {
   range.newTarget();
   hud.console();
+});
+
+// ——— Упражнение с отходом ———
+let runs = []; // последние проходы, по одному на каждый взгляд; сравнивают их, пока условия те же
+let terms = '';
+drill.addEventListener('click', () => {
+  if (hud.again) settings.focus = hud.again;
+  settings.learned = true;
+  save();
+  walk.start();
+  begin();
+});
+// Возвращает мишень игрока и готовит итог. run — null, если ни одной серии до конца не отстреляли.
+function endWalk(run) {
+  chosenTarget();
+  if (!run) return;
+  const now = JSON.stringify([range.pistol.id, range.pistol.fitted, settings.level, settings.shake]);
+  if (now !== terms) runs = [];
+  terms = now;
+  runs = [run, ...runs.filter((r) => r.way !== run.way)];
+  // Предлагаем тот взгляд, которым ещё не стреляли. Через коллиматор выбора нет.
+  const again = range.pistol.sights.kind === 'dot' ? null : ['front', 'target'].find((way) => !runs.some((r) => r.way === way)) ?? null;
+  hud.report(runs, again);
 }
-document.getElementById('fresh').addEventListener('click', fresh);
 window.addEventListener('resize', () => {
   eye.resize();
   if (!running) hud.console();
@@ -683,7 +722,7 @@ function frame(dt) {
   const armsOnly = range.gun({ withoutWrist: true });
   place(weapon.arms, armsOnly, armsOnly.turn);
   const { slide, trigger, change, magazine } = range;
-  weapon.update({ slide, trigger, change, magazine, flash, away: range.lowered || Boolean(change), head, aim: range.body.aim }, dt);
+  weapon.update({ slide, trigger, change, magazine, flash, away: range.away, head, aim: range.body.aim }, dt);
 
   // Голова смотрит на мишень и поворачивается, только если руки ушли далеко.
   // Пистолет опущен — смотрим вниз, на руки и стол.
@@ -707,6 +746,7 @@ function frame(dt) {
   if (onHands) { /* взгляд уже на рукоятке */ } else if (onFront) gaze.fromArray(pose.point([0, 0, -sights.radius])).add(head);
   else gaze.set(range.plates ? aim.x * range.distance : 0, head.y, -range.distance);
   hung.update(range);
+  if (hung.group.position.z !== -range.distance) hung.place(shooter.eyeHeight, range.distance); // едет
   hung.soften(eye.blurAt(range.distance));
   eye.render(scene, { focus, at: gaze, fov: (down ? Math.max(settings.fov, 46) : settings.fov) * (eye.lift ? 0.68 : 1), eyes: settings.eyes, ghost: settings.ghost }, dt);
   if (running) {
@@ -718,6 +758,11 @@ function frame(dt) {
     });
     if (settings.panel) fingerPanel.draw(range);
     teach(dt);
+    const run = walk.update(dt);
+    if (run) {
+      endWalk(run);
+      stop();
+    }
   }
 }
 
@@ -758,7 +803,7 @@ function loop(now) {
 }
 
 // Для отладки из консоли браузера: app.frozen = true, дальше кадры вручную — app.frame(0.01).
-window.app = { range, eye, scene, settings, frame, setRunning, touch, tilt, lesson, get weapon() { return weapon; }, sound, marks, pad, frozen: false };
+window.app = { range, eye, scene, settings, frame, setRunning, touch, tilt, lesson, walk, get weapon() { return weapon; }, sound, marks, pad, frozen: false };
 
 hang();
 showLight();

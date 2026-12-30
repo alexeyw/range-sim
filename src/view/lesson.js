@@ -71,29 +71,39 @@ export class Lesson {
   }
 }
 
-// Карточка урока рядом с прицелом.
+// Что написать на карточке шага. blurred — игрок смотрит на мушку, и мишень от этого размыта;
+// value — куда попал последний выстрел.
+export function lessonCard({ step, early, progress }, { device, tilting, dot, blurred, value }) {
+  const n = STEPS.indexOf(step) + 1, all = STEPS.length - 1;
+  const kind = step === 'sights' ? (dot ? 'dot' : 'iron') : step === 'result' ? 'text' : step === 'aim' && tilting ? 'tilt' : device;
+  return {
+    step,
+    count: n > all ? '' : t('lesson.step', { n, all }),
+    title: t(`lesson.${step}`),
+    text: t(`lesson.${step}.${kind}`, { value }),
+    note: early ? t('lesson.early') : step === 'sights' && blurred ? t('lesson.blur') : '',
+    skip: device === 'touch' ? '' : t(`lesson.skip.${device}`),
+    progress,
+  };
+}
+
+// Карточка рядом с прицелом: шаг обучения или серия упражнения.
+const PARTS = ['count', 'title', 'text', 'note', 'skip'];
 export class Coach {
-  constructor(root, lesson) {
-    Object.assign(this, { root, lesson });
-    const [count, title, text, note, skip] = ['.count', 'h2', '.text', '.note', '.skip'].map((s) => root.querySelector(s));
-    Object.assign(this, { count, title, text, note, skip, bar: root.querySelector('u') });
+  constructor(root) {
+    PARTS.forEach((part) => { this[part] = root.querySelector(part === 'title' ? 'h2' : `.${part}`); });
+    this.bar = root.querySelector('u');
   }
 
-  // blurred — игрок смотрит на мушку, и мишень от этого размыта; value — куда попал последний выстрел.
-  draw({ device, tilting, dot, blurred, value }) {
-    const { step, early, progress } = this.lesson;
+  // null — карточки нет.
+  draw(card) {
+    const step = card?.step ?? null;
     if ((document.body.dataset.lesson ?? null) !== step) {
       if (step) document.body.dataset.lesson = step;
       else delete document.body.dataset.lesson;
     }
-    if (!step) return;
-    const n = STEPS.indexOf(step) + 1, all = STEPS.length - 1;
-    write(this.count, n > all ? '' : t('lesson.step', { n, all }));
-    write(this.title, t(`lesson.${step}`));
-    const kind = step === 'sights' ? (dot ? 'dot' : 'iron') : step === 'result' ? 'text' : step === 'aim' && tilting ? 'tilt' : device;
-    write(this.text, t(`lesson.${step}.${kind}`, { value }));
-    write(this.note, early ? t('lesson.early') : step === 'sights' && blurred ? t('lesson.blur') : '');
-    write(this.skip, device === 'touch' ? '' : t(`lesson.skip.${device}`));
-    this.bar.style.width = `${100 * (progress || 0)}%`;
+    if (!card) return;
+    for (const part of PARTS) write(this[part], card[part]);
+    this.bar.style.width = `${100 * (card.progress || 0)}%`;
   }
 }

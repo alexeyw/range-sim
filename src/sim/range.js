@@ -12,6 +12,7 @@ const TRACE_LENGTH = 2;
 const LOWERED = -0.15; // рад: ниже этого пистолет опущен, руки отдыхают
 const FAR = 30; // м: дальше любой стены тира
 const EASE = 0.02; // на столько курок контроллера должен отойти, чтобы это считалось движением пальца
+const RIDE = 5; // м/с: с такой скоростью отъезжает мишень на каретке [допущение]
 const LIMITS = { x: 0.6, up: 0.35, down: -0.4 };
 
 // Тир целиком, без картинки и звука: вход — мышь или контроллер, выход — поза пистолета и события.
@@ -24,6 +25,7 @@ export class Range {
     this.pressed = false;
     this.finger = null; // положение курка контроллера; null — палец ведёт игра
     this.turn = 0; // где курок последний раз сменил направление
+    this.stale = false; // курок контроллера не отпускали с прошлой мишени
     this.change = null; // идёт смена магазина: { time, locked, rounds — сколько осталось в старом }
     this.wantHold = false;
     this.traceClock = 0;
@@ -58,6 +60,16 @@ export class Range {
     return this.body.aim.y < LOWERED;
   }
 
+  // Мишень едет на новую дистанцию.
+  get riding() {
+    return this.distance !== this.goal;
+  }
+
+  // Палец вдоль рамки: не стреляют из опущенного, без магазина и в едущую мишень.
+  get away() {
+    return this.lowered || Boolean(this.change) || this.riding;
+  }
+
   turnAim(dx, dy) {
     const aim = this.body.aim;
     aim.x = Math.max(-LIMITS.x, Math.min(LIMITS.x, aim.x + dx));
@@ -71,6 +83,7 @@ export class Range {
       this.reload(); // палец вне спуска, пока пистолет опущен
       return;
     }
+    if (this.riding) return;
     if (!this.pressed) this.body.newPull();
     this.pressed = true;
   }
@@ -81,8 +94,9 @@ export class Range {
 
   // Курок контроллера: 0 — отпущен, 1 — срыв, чуть больше — дожат до упора.
   squeeze(position) {
+    if (position <= 0) this.stale = false;
     if (this.finger === null && position <= 0) return; // контроллер лежит, стреляют мышью
-    if (this.lowered || this.change) position = 0; // палец вдоль рамки
+    if (this.away || this.stale) position = 0;
     this.finger = position;
     if (this.pressed) this.turn = Math.max(this.turn, position);
     else this.turn = Math.min(this.turn, position);
@@ -131,17 +145,23 @@ export class Range {
   }
 
   // Новая мишень. Ближе, чем можно этой мишени, её не поставить: до железа не меньше семи метров.
-  newTarget({ target = this.target, distance = this.wanted } = {}) {
+  // ride — не появляется на месте сразу, а доезжает от прежней дистанции на глазах у стрелка.
+  newTarget({ target = this.target, distance = this.wanted, ride = false } = {}) {
     this.target = target;
     this.wanted = distance;
-    this.distance = Math.max(distance, target.nearest ?? 0);
+    this.goal = Math.max(distance, target.nearest ?? 0); // где мишень встанет
+    if (!ride) this.distance = this.goal;
+    else {
+      this.release();
+      this.stale = this.finger > 0;
+    }
     this.plates = target.kind === 'plates' ? new Plates(target) : null;
     this.run = null; // подход к пластинам: { from, to }, время по часам тела
     this.runs = []; // время законченных подходов, с
     this.shots = [];
     this.trace = [];
     // Серию с самовзводным пистолетом начинают со спущенного курка.
-    if (this.pistol.doubleAction && !this.slide.locked) this.trigger.hammer = false;
+    if (this.pistol.doubleAction && !this.slide.locked && !ride) this.trigger.hammer = false;
     this.emit('target');
   }
 
@@ -159,6 +179,7 @@ export class Range {
 
   #step() {
     this.#changeMagazine();
+    if (this.riding) this.distance += Math.max(-RIDE * DT, Math.min(RIDE * DT, this.goal - this.distance));
     for (const event of this.plates?.step(DT) ?? []) {
       if (event === 'raised') this.run = null;
       this.emit(event);
@@ -195,6 +216,7 @@ export class Range {
   }
 
   #record() {
+    if (this.riding) return;
     const { arm } = this.body;
     if (Math.abs(arm.x) > 0.1 || Math.abs(arm.y) > 0.1) return;
     const p = this.aimPoint();

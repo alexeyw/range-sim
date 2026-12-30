@@ -26,6 +26,8 @@ You can move your focus from the front sight to the target and back between shot
 
 The first visit starts with a lesson at the firing line: five short steps, each one ends when you have done it. You can skip it or take it again from the menu.
 
+The menu also has a walk-back drill: five shots at an IPSC cardboard target from 5 m, then the target moves back to 7, 10, 15 and 25 m, five shots at each. It is not pass or fail. The result shows how far out every shot stays in the A zone, where shots start to leave it, and the sight picture of each one. You can repeat it with target focus instead of front sight focus and compare the two side by side. Five shots per distance is a small sample, so a difference of one or two hits may be luck.
+
 The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Russian. It starts in your browser's language.
 
 ## Controls
@@ -51,7 +53,7 @@ With the pistol lowered, the left button changes the magazine and the right one 
 | either stick | aim |
 | X, Y, B | magazine, other eye, lower the pistol |
 | A | look at the target or back at the front sight |
-| View | skip the lesson |
+| View | skip the lesson; in the menu, start the walk-back drill |
 | D-pad up | weapon light |
 | Menu | results and settings |
 
@@ -78,7 +80,7 @@ It is a static page with nothing to install or build. Browsers do not load modul
 npm start
 ```
 
-Then open http://localhost:8795. `npm test` checks the physics, the lesson, the phone controls and the translations.
+Then open http://localhost:8795. `npm test` checks the physics, the lesson, the drill, the phone controls and the translations.
 
 To play your copy on a phone in the same Wi-Fi network, run `npm run phone` and open the address it prints. Browsers report tilt only over https, so the server signs a certificate for itself (this needs `openssl`) and the phone warns you about it once.
 
