@@ -22,11 +22,11 @@ Gear changes how the pistol behaves, not only how it looks: mass, balance, muzzl
 
 You can shoot with one eye closed or both open. With both open you see double, as in real life: focus on the front sight and the target splits in two.
 
-You can move your focus from the front sight to the target and back between shots, or while you press. The one you look at is sharp, the other is blurred.
+You can move your focus from the front sight to the target and back between shots, or while you press. The one you look at is sharp, the other is blurred. With both eyes open there is a third way, picked in the menu: the eyes stay on the target while the front sight is sharp. The target is blurred but single, and the pistol splits in two.
 
 The first visit starts with a lesson at the firing line: five short steps, each one ends when you have done it. You can skip it or take it again from the menu.
 
-The menu also has a walk-back drill: five shots at an IPSC cardboard target from 5 m, then the target moves back to 7, 10, 15 and 25 m, five shots at each. It is not pass or fail. The result shows how far out every shot stays in the A zone, where shots start to leave it, and the sight picture of each one. You can repeat it with target focus instead of front sight focus and compare the two side by side. Five shots per distance is a small sample, so a difference of one or two hits may be luck.
+The menu also has a walk-back drill: five shots at an IPSC cardboard target from 5 m, then the target moves back to 7, 10, 15 and 25 m, five shots at each. It is not pass or fail. The result shows how far out every shot stays in the A zone, where shots start to leave it, and the sight picture of each one. You can repeat it with another focus and compare the runs side by side. The focus only changes what you see: the simulator adds no scatter for it, so the comparison shows how well you aim with each picture, not how your eyes affect real shooting. Five shots per distance is a small sample, so a difference of one or two hits may be luck.
 
 The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Russian. It starts in your browser's language.
 

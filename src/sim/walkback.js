@@ -16,7 +16,8 @@ export class WalkBack {
   #ways = new Set();
   #pause = 0;
 
-  // looking отвечает, куда сейчас смотрит стрелок: front — на мушку, target — на мишень.
+  // looking отвечает, куда сейчас смотрит стрелок: front — на мушку, target — на мишень,
+  // split — глаза на мишени, а резкая мушка.
   constructor(range, target, looking) {
     Object.assign(this, { range, target });
     range.on((type, data) => {

@@ -84,7 +84,7 @@ dt { color: var(--accent); } dd { color: var(--ink); }
 #walk th { padding: 4px 8px 4px 0; text-align: left; font-weight: 400; color: var(--quiet); }
 #walk thead th { font-size: 13px; line-height: 1.25; vertical-align: bottom; }
 #walk td { padding: 2px 4px 2px 0; }
-#walk button { width: 100%; padding: 4px 8px; font-weight: 400; text-align: left; color: var(--ink); background: #2a2d32; border-color: transparent; border-radius: 6px; }
+#walk button { width: 100%; padding: 4px 8px; white-space: nowrap; font-weight: 400; text-align: left; color: var(--ink); background: #2a2d32; border-color: transparent; border-radius: 6px; }
 #walk button.short { color: var(--accent); font-weight: 600; }
 #walk button[aria-pressed=true] { border-color: var(--ink); }
 #walk p { margin-top: 8px; font-size: 14px; color: var(--quiet); }

@@ -167,6 +167,7 @@ export class Eye {
     this.screen.add(this.quad);
     this.flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.focus = 0.1;
+    this.converge = 0.1;
     this.fov = 30;
     this.openness = 0; // 0 — второй глаз прикрыт, 1 — открыт
     this.side = -1;
@@ -197,12 +198,14 @@ export class Eye {
     else this.camera.clearViewOffset();
   }
 
-  // focus — куда сфокусирован взгляд, диоптрии; at — эта точка в мире; fov — угол обзора
+  // focus — на какой дальности резко, диоптрии; converge — на какой сведены глаза, диоптрии: там
+  // предмет не двоится. Обычно это одно и то же. at — точка, на которую глаза сведены; fov — угол обзора
   // по ширине, градусы; eyes — 'one', 'right' или 'left' (какой глаз ведущий);
   // ghost — насколько заметен образ второго глаза, от 0 до 1.
-  render(scene, { focus, at, fov, eyes, ghost }, dt) {
+  render(scene, { focus, converge = focus, at, fov, eyes, ghost }, dt) {
     const toward = (from, to, time) => from + (to - from) * Math.min(1, dt / time);
     this.focus = toward(this.focus, focus, 0.12);
+    this.converge = toward(this.converge, converge, 0.12);
     this.fov = toward(this.fov, fov, 0.15);
     this.openness = toward(this.openness, eyes === 'one' ? 0 : 1, 0.09);
     // Второй глаз — слева от правого ведущего и справа от левого.
@@ -225,13 +228,13 @@ export class Eye {
     this.#pass(this.main.final, null);
   }
 
-  // Поворачивает второй глаз так, чтобы точка взгляда была видна там же, где первому.
+  // Поворачивает второй глаз так, чтобы точка, на которой сведены глаза, была видна там же, где первому.
   #aimSecond(at) {
     const camera = this.secondCamera;
     const shift = this.side * this.p.apart;
     const p = at.clone().applyMatrix4(this.camera.matrixWorldInverse);
     const across = p.x / -p.z;
-    const depth = 1 / this.focus;
+    const depth = 1 / this.converge;
     const turn = Math.atan(across - shift / depth) - Math.atan(across);
     camera.projectionMatrix.copy(this.camera.projectionMatrix);
     camera.projectionMatrixInverse.copy(this.camera.projectionMatrixInverse);

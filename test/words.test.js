@@ -58,9 +58,9 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('cause', CAUSES);
   add('to', [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [-1, -1], [1, 1], [1, -1]].map(([x, y]) => direction(x, y)));
   add('hall', ['1', '0.25', '0.03']);
-  add('focus', ['front', 'target']);
+  add('focus', ['front', 'target', 'split']);
   add('eyes', ['one', 'right', 'left']);
-  add('hint.eyes', ['front', 'target']);
+  add('hint.eyes', ['front', 'target', 'split']);
   add('stage', [...read('src/view/finger.js').match(/STAGES = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]));
   for (const device of ['mouse', 'pad', 'touch']) add(`hint.${device}`, ['lowered', 'empty', 'first']);
   for (const device of ['mouse', 'pad']) add(`hint.${device}`, ['idle', 'iron']);
@@ -70,8 +70,8 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('lesson.sights', ['iron', 'dot']);
   add('lesson.result', ['text']);
   add('lesson.skip', ['mouse', 'pad']);
-  add('walk.again', ['front', 'target']);
-  add('walk.way', ['front', 'target', 'mixed']);
+  add('walk.again', ['front', 'target', 'split']);
+  add('walk.way', ['front', 'target', 'split', 'mixed']);
   add('open.one', ['word']);
   add('open.two', ['word']);
   for (const key of Object.keys(russian)) assert.ok(used.has(key) || code.includes(`'${key}'`), `ключ ${key} никто не берёт`);
