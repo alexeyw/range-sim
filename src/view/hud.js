@@ -3,6 +3,7 @@ import { PULL_TIMES } from '../config/shooter.js';
 import { meters, millimeters, number, seconds, t } from '../words/index.js';
 import { drawFace } from './face.js';
 import { write } from './keys.js';
+import { drawPicture } from './picture.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,6 +14,9 @@ const verdict = (shot) => {
   return cause ? t('verdict', { cause: t(`cause.${cause}`), shift: shift(size, to) }) : t('clean');
 };
 const shift = (size, to, digits) => t('shift', { size: millimeters(Math.abs(size), digits), to: t(`to.${to}`) });
+// Где стояла мушка или точка, словами и картинкой.
+const offset = ({ sight, dot, n }) => t(dot ? 'offset.dot' : 'offset.iron', { shot: n, ...apart(sight, dot ? 1 : 2) });
+const picture = (range, shot, close) => drawPicture(shot, range.pistol.sights, range.shooter.eyeToRearSight, { close, title: offset(shot) });
 const apart = ({ x, y }, digits) => ({ x: shift(x, x < 0 ? 'left' : 'right', digits), y: shift(y, y < 0 ? 'down' : 'up', digits) });
 
 // Какой кусок мишени показать: середина и половина стороны, м. Круг приближаем к попаданиям,
@@ -105,6 +109,7 @@ export class Hud {
     const last = range.shots.at(-1);
     plot($('monitor-face'), range, last);
     $('last-value').textContent = last ? label(last) : '—';
+    $('last-sight').innerHTML = last ? picture(range, last, true) : '';
     $('last-cause').textContent = last ? verdict(last) : t('no.shots');
     const [main, more] = result(range);
     $('sum').textContent = range.shots.length ? main : meters(range.distance);
@@ -160,14 +165,11 @@ export class Hud {
     if (shots.length) {
       lines.push([t('shots', { n: s.count, distance: meters(range.distance) }), more].filter(Boolean).join(' · '));
       if (s.center && !range.plates) lines.push(t('center', apart(s.center)));
-      if (this.chosen) {
-        const { sight, dot, n } = this.chosen;
-        lines.push(t(dot ? 'offset.dot' : 'offset.iron', { shot: n, ...apart(sight, dot ? 1 : 2) }));
-      }
     }
     $('results').replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
+    $('chosen').innerHTML = this.chosen ? `${picture(range, this.chosen, false)}<p>${offset(this.chosen)}</p>` : '';
     $('shots').innerHTML = shots
-      .map((shot) => `<li data-n="${shot.n}" class="${shot === this.chosen ? 'chosen' : ''}"><span>${shot.n}</span><b>${label(shot)}</b><span>${verdict(shot)}</span></li>`)
+      .map((shot) => `<li data-n="${shot.n}" class="${shot === this.chosen ? 'chosen' : ''}"><span>${shot.n}</span><b>${label(shot)}</b>${picture(range, shot, true)}<span>${verdict(shot)}</span></li>`)
       .reverse()
       .join('');
   }

@@ -224,6 +224,7 @@ export class Range {
         flight: hit.time,
         pullTime: this.pullTime,
         sight: this.#sightError(pose),
+        seen: this.#seen(pose),
         dot: pistol.sights.kind === 'dot',
         parts: {
           arms: minus(armsOnly, this.#aimedAt(armsOnly)),
@@ -284,6 +285,17 @@ export class Range {
     const [x, y, z] = pose.point([0, sights.height, mounts.dot]);
     const [dx, dy, dz] = apply(pose.turn, [0, 0, -1]);
     return { x: (dx / dz) * z - x, y: (dy / dz) * z - y };
+  }
+
+  // Каким этот сдвиг видел глаз, м в плоскости целика. Глаз — начало координат, мушка дальше целика.
+  #seen(pose) {
+    const { radius } = this.pistol.sights;
+    const slope = (z) => {
+      const [x, y, far] = pose.point([0, 0, z]);
+      return { x: x / -far, y: y / -far };
+    };
+    const rear = slope(0), front = slope(-radius), away = this.shooter.eyeToRearSight;
+    return { x: (front.x - rear.x) * away, y: (front.y - rear.y) * away };
   }
 
   #moveSlide() {

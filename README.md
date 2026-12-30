@@ -6,9 +6,9 @@ A browser simulator of aiming and firing a 9 mm pistol at an indoor range. You s
 
 ![Two shots from the full-size pistol and a magazine change](media/shot.webp)
 
-The bullet goes where the sights point at the moment the shot breaks. If your hands sway, the front sight sits off center or you jerk the trigger, the hole moves by that much, and the results screen says which of them it was.
+The bullet goes where the sights point at the moment the shot breaks. If your hands sway, the front sight sits off center or you jerk the trigger, the hole moves by that much, and the results screen says which of them it was. Every shot also keeps its sight picture: where the front sight stood in the notch, or the dot in the window, when the shot broke.
 
-![Results screen: the target, ten shots with the cause of each miss, and the settings](media/results.jpg)
+![Results screen: the target, ten shots with the sight picture and the cause of each miss, and the settings](media/results.jpg)
 
 ## What you can shoot
 

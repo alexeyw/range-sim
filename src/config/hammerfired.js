@@ -14,6 +14,7 @@ export const hammerfired = {
     frontWidth: 0.0032, // [допущение]
     notchWidth: 0.0034, // [допущение]
     notchDepth: 0.0026, // [допущение]
+    marks: 'dots', // три белые точки
     heightOverBore: 0.0165, // [допущение]
     zeroDistance: 25, // [допущение]
   },

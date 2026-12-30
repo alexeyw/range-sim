@@ -21,6 +21,18 @@ body.running #view { cursor: none; }
 #monitor-face { width: 208px; display: block; border-radius: 4px; }
 .row { display: flex; gap: 8px; align-items: baseline; margin-top: 6px; font-size: 13px; line-height: 1.3; }
 .row strong { flex: none; font-size: 24px; min-width: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.sight { display: block; border-radius: 3px; }
+#last-sight { margin-left: auto; }
+#last-sight:empty { display: none; }
+#last-sight .sight { width: 88px; }
+#monitor .row:has(.sight) { flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#last-sight:not(:empty) + #last-cause { flex-basis: 100%; }
+@media (max-height: 620px) { /* в низком окне экран дорожки меньше, иначе он наедет на панель спуска */
+  body:not(.handheld) #monitor { width: 184px; }
+  body:not(.handheld) #monitor-face { width: 100%; }
+  body:not(.handheld) #monitor .row { font-size: 12px; margin-top: 5px; }
+  body:not(.handheld) #last-sight .sight { width: 64px; }
+}
 .row.quiet { color: var(--quiet); justify-content: space-between; font-variant-numeric: tabular-nums; }
 
 #status {
@@ -67,8 +79,10 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 1
 dt { color: var(--accent); } dd { color: var(--ink); }
 #results { font-variant-numeric: tabular-nums; }
 #results p + p { margin-top: 4px; color: var(--quiet); font-size: 14px; }
-#shots { display: grid; grid-template-columns: 24px auto 1fr; gap: 0 8px; list-style: none; padding: 0; margin: 10px 0 0; max-height: 420px; overflow: auto; font-size: 13px; }
-#shots li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 4px 2px; border-top: 1px solid var(--edge); cursor: default; }
+#chosen { display: flex; gap: 12px; align-items: center; margin-top: 10px; font-size: 14px; color: var(--quiet); }
+#chosen .sight { flex: none; width: 150px; }
+#shots { display: grid; grid-template-columns: 24px auto 48px 1fr; gap: 0 8px; list-style: none; padding: 0; margin: 10px 0 0; max-height: 420px; overflow: auto; font-size: 13px; }
+#shots li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 4px 2px; border-top: 1px solid var(--edge); cursor: default; }
 #shots li:hover, #shots li.chosen { background: #2a2d32; }
 #shots b { font-variant-numeric: tabular-nums; }
 #shots span:first-child { color: var(--quiet); }
@@ -174,6 +188,7 @@ body.handheld #monitor { top: calc(8px + env(safe-area-inset-top)); right: calc(
 body.handheld #monitor-face { width: 100%; }
 body.handheld #monitor .row { flex-wrap: wrap; gap: 0 6px; margin-top: 4px; font-size: 11px; }
 body.handheld #monitor .row strong { font-size: 18px; min-width: 24px; }
+body.handheld #last-sight .sight { width: 56px; }
 body.handheld.running::after { content: ''; position: fixed; inset: 46% 0 0; pointer-events: none; background: linear-gradient(to top, rgb(12 13 15 / 0.92) 40%, rgb(12 13 15 / 0.55) 75%, transparent); }
 body.handheld #finger, body.handheld #touch, body.handheld #status { z-index: 1; }
 body.handheld #finger, body.handheld.wide-target #finger { zoom: 0.82; left: 122px; right: auto; bottom: auto; top: 50%; }
@@ -208,6 +223,7 @@ body.handheld select { font-size: 16px; } /* мельче — и iPhone приб
   body.by-touch #status .gauge:nth-child(1) { display: flex; gap: 5px; align-items: baseline; top: calc(50% - 28px); }
   body.handheld .sheet { width: 100%; min-height: 100%; align-content: start; }
 }
+@media (orientation: portrait) and (max-height: 620px) { body.handheld #group { display: none; } } /* поперечник есть в результатах, а здесь экран дорожки дошёл бы до патронов */
 @media (orientation: portrait) and (max-width: 350px) {
   #touch button { min-width: 68px; padding: 6px; font-size: 12px; }
   #touch [data-act=a] { max-width: 84px; }
