@@ -30,10 +30,19 @@ speak('en');
 // Первый из языков браузера, на котором игра говорит; иначе английский.
 export const preferred = (wanted) => wanted.map((tag) => tag.split('-')[0]).find((code) => code in LANGUAGES) ?? 'en';
 
+// Кнопки контроллера в текстах названы как у Xbox. На DualSense на тех же местах другие знаки, а крестик
+// и вовсе стоит там, где у Xbox A.
+const SONY = { RT: 'R2', LT: 'L2', A: '✕', B: '◯', X: '▢', Y: '△', Menu: 'Options', View: 'Create' };
+const BUTTON = /(^|[^\p{L}])(RT|LT|Menu|View|[ABXY])(?!\p{L})/gu;
+let sony = false;
+export const nameButtons = (dualSense) => { sony = dualSense; };
+export const button = (name) => (sony ? SONY[name] : name);
+
 // Текст по ключу. {имя} заменяется значением; форму слова при числе выбирает n.
 export function t(key, values = {}) {
   let text = words[key] ?? key;
   if (typeof text === 'object') text = text[plural.select(values.n)] ?? text.other;
+  if (sony && /(^|\.)pad(\.|$)/.test(key)) text = text.replace(BUTTON, (_, before, name) => before + button(name));
   return text.replace(/\{(\w+)\}/g, (_, name) => (typeof values[name] === 'number' ? number(values[name]) : values[name]));
 }
 

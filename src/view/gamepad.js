@@ -6,7 +6,8 @@ const LT = 6, RT = 7;
 const DEAD = 0.12; // стик в покое не стоит ровно в нуле
 const FINE = 0.03, FAST = 0.8; // рад/с: у центра стика и добавка на краю
 // Срыв чуть раньше упора: до самого конца курок дожимается не у всех контроллеров.
-const TOUCH = 0.03, BREAK = 0.86;
+export const TOUCH = 0.03;
+const BREAK = 0.86;
 
 // Отклонение стика → скорость наводки, рад/с. У центра она мала: там поправляют мушку.
 export function stickSpeed(x, y) {
@@ -43,7 +44,8 @@ export class Pad {
   }
 
   // Что сейчас делают руки; null — контроллера нет. Кнопки в pressed появляются один раз на нажатие.
-  read() {
+  // by переводит положение курка в положение пальца.
+  read(by = squeezeAt) {
     const all = [...this.source()].filter((p) => p?.connected && p.buttons.length > RT);
     // Если их несколько, слушаем тот, на котором последним что-то нажали.
     const busy = (p) => p.buttons.some((b) => b.value > 0.3);
@@ -64,7 +66,7 @@ export class Pad {
     const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes;
     const left = stickSpeed(lx, ly), right = stickSpeed(rx, ry);
     const turn = { x: left.x + right.x, y: left.y + right.y };
-    const squeeze = squeezeAt(pad.buttons[RT].value);
+    const squeeze = by(pad.buttons[RT].value);
     const breath = pad.buttons[LT].value > 0.3;
     return { turn, squeeze, breath, pressed, active: Boolean(pressed.size || squeeze || breath || turn.x || turn.y) };
   }

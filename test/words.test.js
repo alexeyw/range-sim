@@ -8,7 +8,7 @@ import { levels } from '../src/config/shooter.js';
 import { targets } from '../src/config/targets.js';
 import { CAUSES, direction } from '../src/sim/analysis.js';
 import { STEPS } from '../src/view/lesson.js';
-import { customary, LANGUAGES, measure, percent, preferred, seconds, showDistance, showForce, showMass, showSize, speak, t, YARD } from '../src/words/index.js';
+import { button, customary, LANGUAGES, measure, nameButtons, percent, preferred, seconds, showDistance, showForce, showMass, showSize, speak, t, YARD } from '../src/words/index.js';
 
 const all = Object.entries(LANGUAGES);
 const russian = LANGUAGES.ru.words;
@@ -74,9 +74,33 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('lesson.skip', ['mouse', 'pad']);
   add('walk.again', ['front', 'target', 'split']);
   add('walk.way', ['front', 'target', 'split', 'optic', 'mixed']);
+  add('resist', ['chrome', 'mouse', 'failed']);
   add('open.one', ['word']);
   add('open.two', ['word']);
   for (const key of Object.keys(russian)) assert.ok(used.has(key) || code.includes(`'${key}'`), `ключ ${key} никто не берёт`);
+});
+
+// У DualSense крестик стоит на месте A: назови игра кнопку «X», игрок нажмёт не то.
+test('с DualSense кнопки названы его знаками, и только в текстах про контроллер', () => {
+  const pads = Object.keys(russian).filter((key) => /(^|\.)pad(\.|$)/.test(key));
+  for (const [code] of all) {
+    speak(code);
+    nameButtons(false);
+    const before = Object.fromEntries(Object.keys(russian).map((key) => [key, t(key, { n: 1 })]));
+    nameButtons(true);
+    for (const key of Object.keys(russian)) {
+      const text = t(key, { n: 1 });
+      if (!pads.includes(key)) assert.equal(text, before[key], `${code} ${key}`);
+      else assert.doesNotMatch(text, /(^|[^\p{L}])(RT|LT|Menu|View|[ABXY])(?!\p{L})/u, `${code} ${key}`);
+    }
+    assert.match(t('hint.pad.first'), /R2.*L2.*▢.*△.*◯.*Options/s, code);
+    assert.equal(t('hint.pad.iron').match(/\[([^\]]+)\]/g).join(), '[Options],[▢],[✕]', code);
+    assert.ok(t('pad.offer').includes('Xbox'));
+  }
+  assert.equal(button('X'), '▢');
+  nameButtons(false);
+  assert.equal(button('X'), 'X');
+  speak('en');
 });
 
 test('язык браузера: первый знакомый, иначе английский', () => {

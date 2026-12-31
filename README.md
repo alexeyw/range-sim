@@ -61,6 +61,10 @@ With the pistol lowered, the left button changes the magazine and the right one 
 | D-pad up | weapon light |
 | Menu | results and settings |
 
+These are the Xbox names. With a DualSense connected, the game shows its own signs instead.
+
+A DualSense can also push back. Tick "Trigger resistance" in the menu and pick the controller in the browser's window: R2 then stops at the wall and gives way when the shot breaks. Each pistol has its own wall, a lighter trigger pushes back less, and the first shot of the hammer-fired pistol is long and heavy. The controller has eight steps of strength and its maker gives no newtons, so you can compare the pistols with each other but not with a real trigger. This works in Chrome, Edge and Opera on a computer. It is written from public descriptions of the controller and **has not been tried on a real one yet**.
+
 | Phone | |
 | --- | --- |
 | left thumb | aim: slide anywhere outside the trigger area |
@@ -84,7 +88,7 @@ It is a static page with nothing to install or build. Browsers do not load modul
 npm start
 ```
 
-Then open http://localhost:8795. `npm test` checks the physics, the lesson, the drill, the phone controls and the translations.
+Then open http://localhost:8795. `npm test` checks the physics, the lesson, the drill, the controllers, the phone controls and the translations.
 
 To play your copy on a phone in the same Wi-Fi network, run `npm run phone` and open the address it prints. Browsers report tilt only over https, so the server signs a certificate for itself (this needs `openssl`) and the phone warns you about it once.
 

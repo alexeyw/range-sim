@@ -135,15 +135,15 @@
             <dt><kbd>Esc</kbd></dt><dd data-t="does.back"></dd>
           </dl>
           <dl class="pad-only">
-            <dt>RT</dt><dd data-t="does.finger"></dd>
-            <dt>LT</dt><dd data-t="does.breath"></dd>
+            <dt data-button="RT"></dt><dd data-t="does.finger"></dd>
+            <dt data-button="LT"></dt><dd data-t="does.breath"></dd>
             <dt data-t="key.sticks"></dt><dd data-t="does.sticks"></dd>
-            <dt>X</dt><dd data-t="does.reload"></dd>
-            <dt>Y</dt><dd data-t="does.eyes"></dd>
-            <dt class="gaze-only">A</dt><dd class="iron-only" data-t="does.focus"></dd><dd class="cover-only" data-t="does.optic"></dd>
-            <dt>B</dt><dd data-t="does.rest"></dd>
+            <dt data-button="X"></dt><dd data-t="does.reload"></dd>
+            <dt data-button="Y"></dt><dd data-t="does.eyes"></dd>
+            <dt class="gaze-only" data-button="A"></dt><dd class="iron-only" data-t="does.focus"></dd><dd class="cover-only" data-t="does.optic"></dd>
+            <dt data-button="B"></dt><dd data-t="does.rest"></dd>
             <dt class="lamp-only" data-t="key.up"></dt><dd class="lamp-only" data-t="does.lamp"></dd>
-            <dt>Menu</dt><dd data-t="does.menu"></dd>
+            <dt data-button="Menu"></dt><dd data-t="does.menu"></dd>
           </dl>
           <p class="mouse-only quiet" data-t="pad.offer"></p>
         </div>
@@ -178,6 +178,8 @@
         <label><span data-t="volume"></span> <output name="volumeOut"></output><input name="volume" type="range" min="0" max="1" step="0.05"></label>
         <label><span data-t="muffs"></span> <output name="muffsOut"></output><input name="muffs" type="range" min="0" max="1" step="0.1"></label>
         <label class="check"><input name="panel" type="checkbox"> <span data-t="panel"></span></label>
+        <label class="check wide sony-only"><input name="resist" type="checkbox"> <span data-t="resist"></span></label>
+        <p id="resist-note" class="sony-only quiet" hidden></p>
       </form>
     </div>
   </section>

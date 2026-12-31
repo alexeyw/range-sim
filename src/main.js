@@ -10,6 +10,7 @@ import { DISTANCES, WalkBack } from './sim/walkback.js';
 import { Armory } from './view/armory.js';
 import { loadAssets } from './view/assets.js';
 import { Casings } from './view/brass.js';
+import { feelNow, isDualSense, Resistance } from './view/dualsense.js';
 import { Eye } from './view/eye.js';
 import { FingerPanel } from './view/finger.js';
 import { Pad } from './view/gamepad.js';
@@ -25,11 +26,11 @@ import { buildTarget } from './view/target.js';
 import { Tilt } from './view/tilt.js';
 import { buzz, Touch } from './view/touch.js';
 import { walkCard } from './view/walk.js';
-import { customary, LANGUAGES, measure, number, percent, preferred, showDistance, showForce, showMass, speak, t, yard, YARD } from './words/index.js';
+import { button, customary, LANGUAGES, measure, nameButtons, number, percent, preferred, showDistance, showForce, showMass, speak, t, yard, YARD } from './words/index.js';
 
 const DEFAULTS = {
   target: 'issf25', pistol: 'fullsize', sight: 'stock', muzzle: 'none', light: 'none', trigger: 'stock', lamp: true, hall: 1,
-  distance: 10, level: 'regular', focus: 'front', eyes: 'one', ghost: shooter.eyes.second, shake: 1, panel: true, fov: 24, sensitivity: 1, stick: 1, drag: 1, tilt: false, tiltGain: 0.5, volume: 0.8, muffs: 0.2, pull: DEFAULT_PULL,
+  distance: 10, level: 'regular', focus: 'front', eyes: 'one', ghost: shooter.eyes.second, shake: 1, panel: true, fov: 24, sensitivity: 1, stick: 1, drag: 1, resist: false, tilt: false, tiltGain: 0.5, volume: 0.8, muffs: 0.2, pull: DEFAULT_PULL,
   learned: false, // обучение пройдено или пропущено
 };
 const STORE = 'range-sim';
@@ -46,6 +47,7 @@ function translate() {
   document.documentElement.lang = LANGUAGES[settings.language].locale;
   document.title = t('title');
   for (const e of document.querySelectorAll('[data-t]')) write(e, t(e.dataset.t));
+  for (const e of document.querySelectorAll('[data-button]')) e.textContent = button(e.dataset.button);
 }
 translate();
 if (!DISTANCES.includes(settings.distance)) settings.distance = DEFAULTS.distance;
@@ -114,12 +116,13 @@ const fingerPanel = new FingerPanel(document.getElementById('finger'));
 let flash = 0;
 let nod = { a: 0, v: 0 }; // голова вздрагивает от отдачи
 const pad = new Pad();
+const resistance = new Resistance(); // упор на курке DualSense
 const touch = new Touch(document.getElementById('touch'));
 const tilt = new Tilt();
 const hands = handheld ? 'touch' : 'mouse'; // чем управляют без контроллера
 let device = hands; // чем управляли последним: mouse, touch или pad
 range.on((type, data) => {
-  if (device === 'pad') pad.rumble(type);
+  if (device === 'pad' && !(type === 'wall' && resistance.on)) pad.rumble(type); // в настоящую стенку палец упирается сам
   if (device === 'touch') buzz(type);
   lesson.hear(type, range.body.holding);
   if (type === 'shot') {
@@ -162,6 +165,7 @@ function setRunning(on) {
   range.wantHold = false;
   moved = { x: 0, y: 0 };
   touch.clear();
+  if (!on) resistance.set(null);
   if (on) {
     hud.forget();
     hud.monitor();
@@ -302,7 +306,7 @@ function useDevice(name) {
 }
 
 function applyPad(dt) {
-  const input = document.hasFocus() ? pad.read() : null;
+  const input = document.hasFocus() ? pad.read(resistance.on ? (value) => resistance.squeeze(value) : undefined) : null;
   showDevice(Boolean(pad.device));
   if (!input) {
     // Контроллер отключился или окно ушло в фон: палец и дыхание отпускаем.
@@ -408,18 +412,40 @@ function choose(pressed) {
 }
 
 // Нажатие на контроллере браузер не считает разрешением на звук, а щелчок и клавишу считает.
-for (const type of ['mousedown', 'keydown']) document.addEventListener(type, () => document.body.classList.add('touched'));
+// Строка про звук прячется, когда кнопку мыши отпустили: раньше меню сдвинулось бы прямо под нажатием.
+for (const type of ['mouseup', 'keydown']) document.addEventListener(type, () => document.body.classList.add('touched'));
 
 // Подсказки и кнопки под то, что в руках.
 let shown = '';
 function showDevice(connected = Boolean(pad.device)) {
-  const state = `${device} ${connected}`;
+  const sony = connected && isDualSense(pad.device?.id);
+  const state = `${device} ${connected} ${sony}`;
   if (state === shown) return;
   shown = state;
+  document.body.classList.toggle('with-sony', sony);
+  nameButtons(sony);
+  translate();
   document.body.classList.toggle('with-pad', connected);
   document.body.classList.toggle('by-pad', device === 'pad');
   document.body.classList.toggle('by-touch', device === 'touch');
 }
+
+// Упор на курке DualSense. Галочка показывает то, что есть на самом деле: доступ к контроллеру даёт браузер,
+// и после переподключения он может спросить снова.
+function showResistance(why = resistance.hid ? '' : 'chrome') {
+  form.elements.resist.checked = resistance.on;
+  form.elements.resist.disabled = !resistance.hid;
+  const note = document.getElementById('resist-note');
+  note.hidden = !why;
+  if (why) write(note, t(`resist.${why}`));
+}
+async function resist(on) {
+  if (!on) await resistance.close();
+  const answer = on ? await resistance.open(true) : '';
+  showResistance(['mouse', 'failed'].includes(answer) ? answer : undefined);
+}
+resistance.changed = () => showResistance();
+addEventListener('pagehide', () => resistance.set(null)); // не оставлять курок тугим
 
 // Прикрыть или открыть второй глаз; какой глаз ведущий, помним между переключениями.
 let leading = settings.eyes === 'left' ? 'left' : 'right';
@@ -550,6 +576,7 @@ function showSettings() {
   form.elements.distance.value = walk.on ? DISTANCES[walk.stages.length] : allowed(targets[settings.target]);
   form.elements.panel.checked = settings.panel;
   form.elements.tilt.checked = settings.tilt;
+  form.elements.resist.checked = resistance.on;
   document.body.classList.toggle('with-tilt', settings.tilt);
   tilt.gain = settings.tiltGain;
   form.elements.ghostOut.value = percent(settings.ghost);
@@ -574,6 +601,7 @@ document.getElementById('console').addEventListener('input', (e) => {
   if (name === 'language') {
     translate();
     fillLists();
+    showResistance();
     hud.console();
     hud.monitor();
   }
@@ -587,6 +615,7 @@ document.getElementById('console').addEventListener('input', (e) => {
   if (name === 'hall') showLight();
   if (name === 'level') range.body.level = levels[value];
   if (name === 'shake') steady();
+  if (name === 'resist') resist(checked);
   if (name === 'eyes' && value !== 'one') leading = value;
   if (name === 'focus' && !covered()) gazeAt(value);
   if (name === 'sight') {
@@ -749,6 +778,7 @@ const gaze = new THREE.Vector3(); // точка, на которую смотр�
 
 function frame(dt) {
   applyPad(dt);
+  if (resistance.on) resistance.set(running && device === 'pad' ? feelNow(range) : null);
   applyTouch(dt);
   if (running) {
     applyMouse(dt);
@@ -851,12 +881,14 @@ function loop(now) {
 }
 
 // Для отладки из консоли браузера: app.frozen = true, дальше кадры вручную — app.frame(0.01).
-window.app = { range, eye, scene, settings, frame, setRunning, touch, tilt, lesson, walk, get weapon() { return weapon; }, sound, marks, pad, frozen: false };
+window.app = { range, eye, scene, settings, frame, setRunning, touch, tilt, lesson, walk, get weapon() { return weapon; }, sound, marks, pad, resistance, frozen: false };
 
 hang();
 showLight();
 warmUp();
 showSettings();
+showResistance();
+if (settings.resist) resistance.open(); // без вопросов: только если браузер помнит разрешение
 sound.setVolume(settings.volume);
 sound.setMuffs(settings.muffs);
 hud.console();

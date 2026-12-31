@@ -105,6 +105,12 @@ body.with-pad #go:enabled::after { content: 'A'; }
 body.with-pad #fresh::after { content: 'X'; }
 body.with-pad #drill::after { content: 'View'; }
 body.with-pad #other::after { content: 'Y'; }
+body.with-sony #go:enabled::after { content: '✕'; }
+body.with-sony #fresh::after { content: '▢'; }
+body.with-sony #drill::after { content: 'Create'; }
+body.with-sony #other::after { content: '△'; }
+body.with-sony .buttons .plain { padding-inline: 12px; } /* Create длиннее, чем View */
+body:not(.with-sony) .sony-only { display: none; }
 #unlock { margin-top: 12px; font-size: 13px; color: var(--accent); }
 body:not(.with-pad) #unlock, body.touched #unlock { display: none; }
 form { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; align-content: start; gap: 10px 12px; font-size: 13px; color: var(--quiet); }
