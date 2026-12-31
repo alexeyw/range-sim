@@ -54,6 +54,7 @@ export function scatterBrass(scene, material) {
 }
 
 const SMEAR = 26, GLANCE = 0.012; // сколько копий и за какое время, с
+const FLYING = 16; // столько смазанных гильз сразу: в очереди их в воздухе больше десятка
 
 // Стреляные гильзы: вылетают вправо, отскакивают от стекла, стола и пола.
 export class Casings {
@@ -66,7 +67,7 @@ export class Casings {
     // Быструю гильзу глаз видит смазанной: рисуем её полупрозрачной по всему пути за последний миг.
     const faint = this.material.clone();
     Object.assign(faint, { transparent: true, opacity: 0.095, depthWrite: false });
-    this.smear = new THREE.InstancedMesh(this.geometry, faint, SMEAR * 4);
+    this.smear = new THREE.InstancedMesh(this.geometry, faint, SMEAR * FLYING);
     this.smear.frustumCulled = false;
     this.smear.count = 0;
     scene.add(this.smear);
@@ -130,7 +131,7 @@ export class Casings {
     const { smear, ghost } = this;
     let n = 0;
     for (const c of this.items) {
-      const fast = !c.asleep && c.v.length() > 1.3 && n + SMEAR <= SMEAR * 4;
+      const fast = !c.asleep && c.v.length() > 1.3 && n + SMEAR <= SMEAR * FLYING;
       c.mesh.visible = !fast;
       if (!fast) continue;
       for (let i = 0; i < SMEAR; i++) {

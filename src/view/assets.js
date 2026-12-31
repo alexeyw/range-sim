@@ -52,12 +52,12 @@ export async function loadAssets(onProgress) {
 
 // Модель пистолета и рук, которые его держат. Руки у всех пистолетов с ударником одни, поэтому каждому своя копия.
 const loaded = new Map();
-export async function loadPistol({ id, hands }) {
+export async function loadPistol({ id, model = id, hands }) {
   const load = (name) => {
     if (!loaded.has(name)) loaded.set(name, models().loadAsync(`./models/${name}.glb`).catch((error) => { loaded.delete(name); throw error; }));
     return loaded.get(name);
   };
-  const [gun, grip] = await Promise.all([load(id), load(hands)]);
+  const [gun, grip] = await Promise.all([load(model), load(hands)]);
   return { gun: gun.scene, hands: grip.scene.clone() };
 }
 

@@ -70,11 +70,16 @@ export function feelOf(p, long = false) {
   return { effect: wall(start, end, clamp(Math.round(breakForce / STEP), 1, 8)), wall: start / 10, snap: end / 10 + 0.05, share, steps: true };
 }
 
+// Идёт очередь: курок дрожит с её темпом. Чтобы не прервать её дрожью, отпускать надо заметнее, на LOOSE.
+const LOOSE = 0.1;
+const tremble = ({ lockTime, recoil }) => pulse(8, Math.round(1 / (lockTime + recoil.slideBackTime + recoil.slideForwardTime)));
+
 // Есть ли сейчас что чувствовать пальцу: опущен, без магазина или затвор на задержке — спуск пустой.
 export function feelNow(range) {
   if (range.away || range.slide.locked) return null;
   // Сразу после выстрела курок ещё спущен, но затвор вот-вот его взведёт: самовзвода тут уже не будет.
   const { single, double, hammer, cocked } = range.trigger;
+  if (range.bursting) return { ...feelOf(single), effect: tremble(range.pistol), trembles: true };
   return double && !hammer && cocked ? feelOf(double, true) : feelOf(single);
 }
 
@@ -188,8 +193,8 @@ export class Resistance {
   hear(stage, value) {
     const { feel } = this;
     if (!feel?.steps) return;
-    // После щелчка ждём, пока контроллер скажет «до стенки»: до этого слова ещё о дрожи.
-    if (this.#deaf && (this.#clicking || stage)) return;
+    // После щелчка и очереди ждём, пока контроллер скажет «до стенки»: до этого слова ещё о дрожи.
+    if (this.#deaf && (this.#clicking || feel.trembles || stage)) return;
     this.#deaf = false;
     const near = (x) => Math.abs(value - x) < 0.2;
     if (stage !== this.stage) {
@@ -207,6 +212,7 @@ export class Resistance {
     this.feel = feel;
     if (feel && this.#clicking) return; // щелчок доиграет, и стенка вернётся сама
     this.#hush();
+    if (feel?.trembles) this.#deaf = true;
     this.#send(feel?.effect ?? FREE);
   }
 
@@ -243,6 +249,7 @@ export class Resistance {
     const { feel } = this;
     if (!feel) return squeezeAt(value);
     const position = squeezeBy(feel, value);
+    if (feel.trembles) return value > feel.snap - LOOSE ? 1.08 : position;
     if (!this.trusted || this.#deaf || !feel.steps) return position;
     if (this.stage === 2) return 1.08; // дожат: палец проскочил вперёд вместе с курком
     return this.stage === 1 ? clamp(position, feel.share, 0.995) : Math.min(position, feel.share * 0.99);

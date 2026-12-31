@@ -118,8 +118,9 @@ export class Sound {
     return list[i];
   }
 
-  // to: пары [куда, громкость]; spread — насколько от раза к разу гуляет высота.
-  #play(name, to, { delay = 0, spread = 0.02, pan = 0 } = {}) {
+  // to: пары [куда, громкость]; spread — насколько от раза к разу гуляет высота; tail — во сколько раз
+  // тише становится всё, что после удара.
+  #play(name, to, { delay = 0, spread = 0.02, pan = 0, tail = 1 } = {}) {
     const sound = this.ctx && this.#pick(name);
     if (!sound) return;
     const source = this.ctx.createBufferSource();
@@ -131,15 +132,22 @@ export class Sound {
       last.pan.value = pan;
       source.connect(last);
     }
+    const at = this.ctx.currentTime + delay;
     for (const [target, gain] of to) {
       const g = this.ctx.createGain();
       g.gain.value = gain;
+      if (tail !== 1) {
+        g.gain.setValueAtTime(gain, at + 0.008);
+        g.gain.linearRampToValueAtTime(gain * tail, at + 0.045);
+      }
       last.connect(g).connect(target);
     }
-    source.start(this.ctx.currentTime + delay);
+    source.start(at);
   }
 
-  shot() { this.#play('shot', [[this.air, 1.4]]); }
+  // again — выстрел из очереди. Раскаты в ней ложатся друг на друга, и если их не убавить, отдельные
+  // выстрелы тонут в гуле. [допущение]
+  shot(again) { this.#play('shot', [[this.air, 1.4]], again ? { spread: 0.05, tail: 0.4 } : {}); }
 
   // Промах: звук ждёт, пока пуля долетит и отзвук вернётся. Удар в пулеулавливатель уже есть
   // в записи выстрела, поэтому для него отдельного звука нет.

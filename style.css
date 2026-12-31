@@ -127,7 +127,7 @@ form .quiet { grid-column: 1 / -1; margin: 0; line-height: 1.35; }
 #specs dd { order: -1; }
 #specs dt { color: var(--quiet); }
 #specs dd { font-size: 15px; font-variant-numeric: tabular-nums; }
-body:not(.with-lamp) .lamp-only, body:not(.with-dot) .dot-only, body.with-dot .iron-only, body.with-dot:not(.with-cover) .gaze-only, body:not(.with-cover) .cover-only, body:not(.with-hammer) .hammer-only, body:not(.bare) .bare-only, body:not(.wide-target) .plates-only { display: none; }
+body:not(.with-lamp) .lamp-only, body:not(.with-dot) .dot-only, body.with-dot .iron-only, body.with-dot:not(.with-cover) .gaze-only, body:not(.with-cover) .cover-only, body:not(.with-hammer) .hammer-only, body:not(.bare) .bare-only, body:not(.with-auto) .auto-only, body:not(.wide-target) .plates-only { display: none; }
 input:disabled { opacity: 0.4; }
 /* Строка, которую выбрала крестовина контроллера. */
 body.by-pad form label.on { color: var(--ink); outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }

@@ -114,6 +114,9 @@ const hud = new Hud(range, mode);
 const fingerPanel = new FingerPanel(document.getElementById('finger'));
 
 let flash = 0;
+// Очередь даёт 20 вспышек в секунду, и мигал бы почти весь экран, а это опасно при светочувствительной
+// эпилепсии. Поэтому свет загорается один раз и до конца очереди держится почти ровно.
+const GLOW = 0.9;
 let nod = { a: 0, v: 0 }; // голова вздрагивает от отдачи
 const pad = new Pad();
 const resistance = new Resistance(); // упор на курке DualSense
@@ -130,9 +133,9 @@ range.on((type, data) => {
     const { shot } = data;
     hung.hit(shot);
     flash = 1;
-    weapon.fire();
+    weapon.fire(shot.burst > 1);
     nod.v += 0.16;
-    sound.shot();
+    sound.shot(shot.burst > 1);
     // Сталь пулю останавливает, бумагу она проходит насквозь.
     const wall = shot.plate === undefined ? marks.hit(data.path.map((p) => new THREE.Vector3(...p).add(head))) : { kind: 'plate', distance: range.distance };
     if (wall) sound.impact(wall.kind, wall.distance);
@@ -564,6 +567,7 @@ function showGear() {
   document.body.classList.toggle('with-cover', covered());
   document.body.classList.toggle('bare', ['sight', 'muzzle', 'light'].every((slot) => pistol.slots[slot].length < 2));
   document.body.classList.toggle('with-hammer', Boolean(doubleAction));
+  document.body.classList.toggle('with-auto', Boolean(pistol.auto));
 }
 
 function showSettings() {
@@ -785,7 +789,8 @@ function frame(dt) {
     applyMouse(dt);
     glide(dt);
     // Пламя горит пару миллисекунд, но глаз видит его ещё около 60: первый кадр целиком, дальше гаснет.
-    flash = Math.max(0, flash - dt / 0.06);
+    flash = Math.max(range.bursting && range.burst ? GLOW : 0, flash - dt / 0.06);
+    range.single = Boolean(lesson.step) || walk.on; // там учатся одиночным
     range.advance(dt);
     casings.update(dt);
     nod.v += (-500 * nod.a - 32 * nod.v) * dt;

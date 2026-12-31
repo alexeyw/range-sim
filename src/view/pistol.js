@@ -85,6 +85,10 @@ function dress(object, finishes) {
   return object;
 }
 
+// Пламя одиночного выстрела и очереди, доли. В очереди оно мигает немногим больше, чем сам пистолет, когда
+// трясётся перед мишенью: замер по правилу WCAG 2.3.1 в Chrome. [допущение]
+const FULL = { size: 1, light: 1 }, EMBER = { size: 0.4, light: 0.3 };
+
 const STOCK_SIGHTS = ['RearSight', 'FrontSight', 'RearOutline', 'FrontDot'], FIBER_SIGHTS = ['FiberRear', 'FiberFront', 'FiberDot'];
 
 // model — сцены { gun, hands } этого пистолета, gear — сцена обвеса, finishes — из makeFinishes.
@@ -135,6 +139,7 @@ export function buildPistol(pistol, model, { skin, gear, finishes }) {
   if (pistol.slots.muzzle.includes('compensator')) extra.compensator = attach('Compensator', gun, muzzleZ);
   if (pistol.slots.light.includes('light')) extra.light = attach('Light', gun, pistol.mounts.light);
   let beam = null;
+  let ember = FULL;
 
   // Вспышка и пороховой дымок у дульного среза.
   const flash = new THREE.Group();
@@ -207,8 +212,10 @@ export function buildPistol(pistol, model, { skin, gear, finishes }) {
       beam.group.visible = fitted;
       beam.set(on && fitted);
     },
-    fire() {
-      for (const f of flames) {
+    // again — выстрел из очереди: языки остаются на месте и съёживаются, чтобы не мигали.
+    fire(again) {
+      ember = again ? EMBER : FULL;
+      if (!again) for (const f of flames) {
         f.material.rotation = Math.random() * 6.28;
         f.userData.wide = 0.8 + Math.random() * 0.4;
       }
@@ -241,12 +248,12 @@ export function buildPistol(pistol, model, { skin, gear, finishes }) {
       flash.visible = flashLevel > 0;
       const seen = flashLevel ** 1.6;
       for (const f of flames) {
-        f.scale.setScalar(f.userData.size * f.userData.wide * (0.6 + 0.4 * flashLevel));
-        f.material.opacity = seen;
+        f.scale.setScalar(ember.size * f.userData.size * f.userData.wide * (0.6 + 0.4 * flashLevel));
+        f.material.opacity = seen * ember.light;
       }
       halo.scale.setScalar(halo.userData.size);
-      jet.scale.setScalar(jet.userData.size * (0.7 + 0.3 * flashLevel));
-      jet.material.opacity = seen;
+      jet.scale.setScalar(ember.size * jet.userData.size * (0.7 + 0.3 * flashLevel));
+      jet.material.opacity = seen * ember.light;
       halo.material.opacity = 0.2 * seen;
       glow.intensity = 5 * seen;
       smoke.update(dt);

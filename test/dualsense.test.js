@@ -266,6 +266,45 @@ test('быстрый второй выстрел: палец пошёл наза
   assert.equal(range.shots.length, 3);
 });
 
+test('очередь: курок дрожит в её темпе, дрожь её не рвёт, а потом возвращается стенка', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const bluetooth of [false, true]) {
+    const device = fake({ bluetooth, breaks: 0.79 }), resistance = new Resistance(browser(device));
+    await resistance.open(true);
+    const range = line(assemble(pistols.automatic, {}));
+    const resets = [];
+    range.on((type) => { if (type === 'reset') resets.push(resistance.click()); });
+    const go = (value, seconds) => {
+      for (let i = 0; i < seconds * 240; i++) {
+        device.move(value(i));
+        resistance.set(feelNow(range));
+        range.squeeze(resistance.squeeze(device.value));
+        range.advance(1 / 240);
+        t.mock.timers.tick(1000 / 240);
+      }
+    };
+    go((i) => Math.min(0.84, i * 0.01), 0.6);
+    assert.ok(range.bursting);
+    go((i) => 0.82 + 0.04 * Math.sin(i), 0.2); // палец дрожит вместе с курком
+    assert.ok(range.bursting, 'дрожь оборвала очередь');
+    const { effect } = feelNow(range);
+    assert.deepEqual([effect[0], effect[9]], [0x26, 20]);
+    const before = range.shots.length;
+    go(() => 0.7, 0.3);
+    assert.ok(!range.bursting && range.shots.length <= before + 2, 'палец отпустил, а пистолет стреляет');
+    go(() => 0, 0.3);
+    assert.deepEqual(resets, [true]);
+    assert.deepEqual(device.sent.map((s) => s.mode), [0x25, 0x26, 0x25, 0x26, 0x25]);
+    // Что бы контроллер ни сказал посреди дрожи, это не про стенку.
+    const wall = feelNow(range);
+    resistance.set({ ...wall, trembles: true });
+    resistance.hear(0, 0.9);
+    resistance.set(wall);
+    resistance.hear(1, 0.9);
+    assert.equal(resistance.stage, 0);
+  }
+});
+
 test('щелчок обрывается, если упор пропал, и без упора не щёлкает', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const device = fake(), resistance = new Resistance(browser(device));

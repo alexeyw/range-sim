@@ -1,4 +1,5 @@
 import { explain } from '../sim/analysis.js';
+import { lastBurst } from '../sim/scoring.js';
 import { PULL_TIMES } from '../config/shooter.js';
 import { showDistance, showSize, number, seconds, t } from '../words/index.js';
 import { drawFace } from './face.js';
@@ -10,9 +11,15 @@ const $ = (id) => document.getElementById(id);
 
 // Очки и зоны на всех языках одни, а промах и пластины называются словом.
 export const label = ({ label: l }) => (['miss', 'down', 'standing'].includes(l) ? t(l) : l);
+// Одиночный выстрел разбираем по причинам, а в очереди причина одна: отдача.
 const verdict = (shot) => {
+  if (shot.burst > 1) return t('burst.shot', { n: shot.burst });
   const { cause, size, to } = explain(shot);
   return cause ? t('verdict', { cause: t(`cause.${cause}`), shift: shift(size, to) }) : t('clean');
+};
+const burst = (shots) => {
+  const last = lastBurst(shots);
+  return last && [t('burst', last), last.gone ? t('burst.gone', last) : ''].filter(Boolean).join(' ');
 };
 const shift = (size, to, digits) => t('shift', { size: showSize(Math.abs(size), digits), to: t(`to.${to}`) });
 const astray = (shot) => shot.value !== shot.best; // не в лучшей зоне
@@ -132,7 +139,7 @@ export class Hud {
     plot($('monitor-face'), range, last);
     $('last-value').textContent = last ? label(last) : '—';
     $('last-sight').innerHTML = last ? picture(range, last, true) : '';
-    $('last-cause').textContent = last ? verdict(last) : t('no.shots');
+    $('last-cause').textContent = last ? burst(range.shots) ?? verdict(last) : t('no.shots');
     const [main, more] = result(range);
     $('sum').textContent = range.shots.length ? main : showDistance(range.goal);
     $('group').textContent = more;
@@ -167,6 +174,7 @@ export class Hud {
       : tip ? tip
       : device === 'mouse' && !captured && first && shots.length < 2 ? t('hint.uncaptured')
       : shots.length < 2 && range.trigger.double && !range.trigger.hammer ? t('hint.double')
+      : range.auto && first ? t('hint.auto')
       : taught || device === 'touch' && !first ? ''
       : t(`hint.${device}.${first ? 'first' : range.pistol.sights.kind === 'dot' && !range.pistol.sights.covered ? 'idle' : 'iron'}`));
   }
@@ -194,6 +202,7 @@ export class Hud {
     if (shots.length) {
       lines.push([t('shots', { n: s.count, distance: showDistance(shown.distance) }), more].filter(Boolean).join(' · '));
       if (s.center && !shown.plates) lines.push(t('center', apart(s.center)));
+      if (burst(shots)) lines.push(burst(shots));
     }
     $('results').replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
     $('chosen').innerHTML = this.chosen ? `${picture(shown, this.chosen, false)}<p>${offset(this.chosen)}</p>` : '';

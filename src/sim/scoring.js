@@ -39,6 +39,15 @@ export function onPaper(x, y, { kind, paper, zones, border }) {
   return Math.abs(x) <= paper.width / 2 && Math.abs(y - paper.lift) <= paper.height / 2;
 }
 
+// Последняя очередь: сколько в ней выстрелов, сколько попало в мишень и какой первым ушёл мимо.
+// null — последний выстрел был одиночным.
+export function lastBurst(shots) {
+  const n = shots.at(-1)?.burst ?? 0;
+  if (n < 2) return null;
+  const burst = shots.slice(-n);
+  return { n, hits: burst.filter((s) => s.onPaper).length, gone: burst.find((s) => !s.onPaper)?.burst ?? null };
+}
+
 // Сводка серии: сумма, средняя точка, поперечник (наибольшее расстояние между центрами).
 export function summary(shots) {
   const hits = shots.filter((s) => s.onPaper);

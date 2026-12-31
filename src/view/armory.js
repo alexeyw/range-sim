@@ -11,13 +11,14 @@ export class Armory {
   }
 
   async take(pistol) {
-    if (!this.weapons.has(pistol.id)) {
+    const { id, model = id } = pistol; // автоматический выглядит как полноразмерный, и модель у них одна
+    if (!this.weapons.has(model)) {
       const weapon = buildPistol(pistol, await loadPistol(pistol), this.kit);
-      this.weapons.set(pistol.id, weapon);
+      this.weapons.set(model, weapon);
       this.scene.add(weapon.gun, weapon.arms);
       weapon.gun.visible = false;
     }
-    const next = this.weapons.get(pistol.id);
+    const next = this.weapons.get(model);
     if (this.weapon && this.weapon !== next) this.weapon.gun.visible = false;
     this.weapon = next;
     next.fit(pistol);

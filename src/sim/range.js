@@ -17,6 +17,8 @@ const LIMITS = { x: 0.6, up: 0.35, down: -0.4 };
 
 // Тир целиком, без картинки и звука: вход — мышь или контроллер, выход — поза пистолета и события.
 export class Range {
+  #single = false;
+
   constructor({ pistol, ammo, target, shooter, level, distance = 10, pullTime = 0.9, seed = 1 }) {
     Object.assign(this, { ammo, shooter, pullTime });
     this.random = makeRandom(seed);
@@ -28,6 +30,7 @@ export class Range {
     this.stale = false; // курок контроллера не отпускали с прошлой мишени
     this.change = null; // идёт смена магазина: { time, locked, rounds — сколько осталось в старом }
     this.wantHold = false;
+    this.burst = 0; // сколько выстрелов сделано за это нажатие
     this.traceClock = 0;
     this.leftover = 0;
     this.listeners = [];
@@ -41,6 +44,7 @@ export class Range {
     this.trigger = new Trigger(pistol.trigger, this.shooter.finger.releaseTime, pistol.doubleAction);
     this.boreAngle = zeroAngle(pistol, this.ammo, this.shooter.eyeToRearSight);
     this.body.load = pistol.load ?? 1;
+    this.#hold();
     this.magazine = pistol.capacity;
     this.slide = { time: null, travel: 0, locked: false };
     this.change = this.exitIn = this.finger = null;
@@ -68,6 +72,27 @@ export class Range {
   // Палец вдоль рамки: не стреляют из опущенного, без магазина и в едущую мишень.
   get away() {
     return this.lowered || Boolean(this.change) || this.riding;
+  }
+
+  get auto() {
+    return Boolean(this.pistol.auto) && !this.#single;
+  }
+
+  // Автоматическому пистолету велено стрелять одиночными.
+  set single(on) {
+    if (on === this.#single) return;
+    this.#single = on;
+    this.#hold();
+  }
+
+  #hold() {
+    this.body.brace = this.auto ? this.pistol.brace : 1;
+  }
+
+  // Идёт очередь: крючок дожат, и затвор, закрывшись, сам спустит следующий выстрел.
+  get bursting() {
+    const { cocked, effort } = this.trigger;
+    return this.auto && !cocked && effort >= 1 && !this.slide.locked && !this.away;
   }
 
   turnAim(dx, dy) {
@@ -111,7 +136,7 @@ export class Range {
 
   // Магазин меняют не мгновенно: моменты записаны в pistol.reload.
   reload() {
-    if (this.change || this.magazine === this.pistol.capacity || this.slide.time !== null) return;
+    if (this.change || this.magazine === this.pistol.capacity || this.slide.time !== null || this.exitIn !== null) return;
     this.release();
     this.change = { time: 0, locked: this.slide.locked, rounds: Math.max(0, this.magazine - 1) };
     this.emit('reload', { locked: this.change.locked });
@@ -159,6 +184,7 @@ export class Range {
     this.run = null; // подход к пластинам: { from, to }, время по часам тела
     this.runs = []; // время законченных подходов, с
     this.shots = [];
+    this.burst = 0;
     this.trace = [];
     // Серию с самовзводным пистолетом начинают со спущенного курка.
     if (this.pistol.doubleAction && !this.slide.locked && !ride) this.trigger.hammer = false;
@@ -186,7 +212,10 @@ export class Range {
     }
     const live = !this.slide.locked && this.slide.time === null && !this.change;
     const event = this.trigger.step(DT, this.pressed, this.pullTime, live, this.finger);
-    if (event === 'break') this.exitIn = this.pistol.lockTime + (1.1 * this.pistol.body.barrelLength * 2) / muzzleSpeed(this.ammo, this.pistol);
+    if (event === 'break') {
+      this.burst = 0;
+      this.#ignite();
+    }
     if (event && !(event === 'reset' && this.slide.locked)) this.emit(event);
 
     this.body.step(DT, { fingerForce: this.trigger.force, wantHold: this.wantHold, resting: this.lowered });
@@ -204,6 +233,11 @@ export class Range {
         this.#fire();
       }
     }
+  }
+
+  // Ударник пошёл: пуля выйдет из ствола через несколько миллисекунд.
+  #ignite() {
+    this.exitIn = this.pistol.lockTime + (1.1 * this.pistol.body.barrelLength * 2) / muzzleSpeed(this.ammo, this.pistol);
   }
 
   gun(options) {
@@ -232,6 +266,7 @@ export class Range {
     const pose = this.gun();
     const launch = { boreAngle: this.boreAngle, tilt, speed };
     const hit = impact(pose, pistol, ammo, this.distance, launch);
+    this.burst += 1;
 
     if (hit) {
       const steady = this.aimPoint();
@@ -241,6 +276,7 @@ export class Range {
       const minus = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
       const shot = {
         n: this.shots.length + 1,
+        burst: this.burst, // какой он в очереди; у одиночного всегда 1
         x: hit.x,
         y: hit.y,
         flight: hit.time,
@@ -348,6 +384,7 @@ export class Range {
       s.time = null;
       this.body.wrist.vy -= closeDip;
       this.emit('closed');
+      if (this.bursting) this.#ignite();
     }
   }
 }

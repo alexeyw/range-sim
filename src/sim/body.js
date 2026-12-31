@@ -17,6 +17,7 @@ export class Body {
     };
     this.level = { sway: 1, finger: 1 };
     this.load = 1; // во сколько раз пистолет труднее раскачать, чем полноразмерный без обвеса
+    this.brace = 1; // во сколько раз кисти жёстче обычного: так держат пистолет, когда ждут очередь
     this.shake = 1; // личная поправка к дрожанию из настроек
     this.time = 0;
     this.aim = { x: 0, y: 0 };
@@ -75,7 +76,7 @@ export class Body {
 
     this.grip += ((fingerForce - this.grip) * dt) / finger.gripLag;
     const unbalanced = (fingerForce - this.grip) * finger.push * this.level.finger;
-    const omega = wrists.omega / Math.sqrt(this.load);
+    const omega = wrists.omega * Math.sqrt(this.brace / this.load);
     const w2 = omega ** 2;
     const c = 2 * wrists.damping * omega;
     ['x', 'y'].forEach((axis, i) => {

@@ -14,11 +14,15 @@ The bullet goes where the sights point at the moment the shot breaks. If your ha
 
 | | |
 | --- | --- |
-| Pistols | four in 9 mm: full-size, short slide, long slide, and one with a hammer, whose first shot is double action |
+| Pistols | five in 9 mm: full-size, short slide, long slide, one with a hammer, whose first shot is double action, and a full-auto one for fun |
 | Targets | ISSF 25 m, a training bullseye, IPSC cardboard, six falling plates against the clock |
 | Gear | fiber-optic sights, red dot, occluded dot, compensator, weapon light, competition trigger |
 
 Gear changes how the pistol behaves, not only how it looks: mass, balance, muzzle rise, sight line, bullet speed. The hammer-fired pistol has no rail, thread or optic cut, so it only takes the trigger.
+
+The full-auto pistol is there for fun, not for practice. It looks like the full-size one and fires for as long as you hold the trigger, 20 rounds a second, so 17 rounds last less than a second. The muzzle climbs, and the results screen says which round of the burst was the first to miss. On IPSC cardboard at 5 m it is usually the fourth, and pulling the sights down while it fires keeps more of them on the target. In the lesson and the walk-back drill it fires single shots.
+
+**The screen flickers during a burst.** I kept the muzzle flash dim there, but if flashing light is dangerous for you, leave this pistol alone.
 
 You can shoot with one eye closed or both open. With both open you see double, as in real life: focus on the front sight and the target splits in two.
 
@@ -63,7 +67,7 @@ With the pistol lowered, the left button changes the magazine and the right one 
 
 These are the Xbox names. With a DualSense connected, the game shows its own signs instead.
 
-A DualSense can also push back. Tick "Trigger resistance" in the menu and pick the controller in the browser's window: R2 then stops at the wall, gives way when the shot breaks and clicks at the reset. The sport trigger pushes back less than the factory one. On the hammer-fired pistol the first shot is long and heavy, and after it the wall comes earlier. The other three pistols feel the same. The controller has eight steps of strength and its maker gives no newtons, so you can compare the pistols with each other but not with a real trigger. This works in Chrome, Edge and Opera on a computer. It is written from public descriptions of the controller. One player has tried it on a real DualSense over a cable and felt the take-up, the wall and the break. **The click at the reset and Bluetooth have not been confirmed yet**.
+A DualSense can also push back. Tick "Trigger resistance" in the menu and pick the controller in the browser's window: R2 then stops at the wall, gives way when the shot breaks and clicks at the reset. The sport trigger pushes back less than the factory one. On the hammer-fired pistol the first shot is long and heavy, and after it the wall comes earlier. The full-auto one shakes R2 in time with the burst, which I have only tested with a simulated controller. Single shots feel the same on all pistols without a hammer. The controller has eight steps of strength and its maker gives no newtons, so you can compare the pistols with each other but not with a real trigger. This works in Chrome, Edge and Opera on a computer. It is written from public descriptions of the controller. One player has tried it on a real DualSense over a cable and felt the take-up, the wall and the break. **The click at the reset and Bluetooth have not been confirmed yet**.
 
 | Phone | |
 | --- | --- |
@@ -94,7 +98,7 @@ To play your copy on a phone in the same Wi-Fi network, run `npm run phone` and 
 
 ## How real is it
 
-The physics runs in steps of 1 ms. Sight radius, weights, trigger pull and the ISSF target come from published figures, and the hand tremor is scaled from a measurement of one elite shooter. Other numbers are guesses tuned by feel, such as how the finger pulls the barrel aside, recoil force and barrel spread. Each guess is marked in `src/config/` with the word «допущение» (assumption). [README.ru.md](README.ru.md) lists what was measured and what was not.
+The physics runs in steps of 1 ms. Sight radius, weights, trigger pull and the ISSF target come from published figures, and the hand tremor is scaled from a measurement of one elite shooter. Other numbers are guesses tuned by feel, such as how the finger pulls the barrel aside, recoil force, barrel spread and how firmly the hands hold the full-auto pistol. Each guess is marked in `src/config/` with the word «допущение» (assumption). [README.ru.md](README.ru.md) lists what was measured and what was not.
 
 The gunshots, casings, magazine and slide were recorded at a real range. The phone squashed the start of each shot, so its punch was restored by ear. The sounds of hits on walls and steel are computed.
 
