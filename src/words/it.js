@@ -37,7 +37,7 @@ export default {
   'does.focus': 'guardare il bersaglio o tornare al mirino',
   'does.optic': 'guardare l’ottica o tornare al bersaglio',
   'does.rest': 'abbassare la pistola per riposare e rialzarla',
-  'does.menu': 'questa schermata; qui la croce direzionale sceglie equipaggiamento e impostazioni',
+  'menu.pad': 'Croce direzionale o levetta sinistra: spostarsi. [A]: scegliere o cambiare. [B]: indietro.',
   'pad.offer': 'Hai un controller Xbox? Collegalo e premi un pulsante qualsiasi.',
   unlock: 'Il browser attiva l’audio solo dopo un clic del mouse. Fai clic una volta sulla pagina, poi il mouse non serve più.',
   resist: 'Resistenza del grilletto: punto duro, poi lo sparo',

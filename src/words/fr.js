@@ -37,7 +37,7 @@ export default {
   'does.focus': 'regarder la cible ou revenir au guidon',
   'does.optic': 'regarder le viseur ou revenir à la cible',
   'does.rest': 'baisser le pistolet pour se reposer, puis le relever',
-  'does.menu': 'cet écran ; la croix y choisit l’équipement et les réglages',
+  'menu.pad': 'Croix ou stick gauche : se déplacer. [A] : choisir ou modifier. [B] : retour.',
   'pad.offer': 'Tu as une manette Xbox ? Branche-la et appuie sur n’importe quel bouton.',
   unlock: 'Le navigateur n’active le son qu’après un clic de souris. Clique une fois sur la page, ensuite la souris ne sert plus.',
   resist: 'Résistance de la gâchette : point dur, puis départ',

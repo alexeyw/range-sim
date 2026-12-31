@@ -37,7 +37,7 @@ export default {
   'does.focus': 'auf die Scheibe schauen oder zurück aufs Korn',
   'does.optic': 'auf die Optik schauen oder zurück auf die Scheibe',
   'does.rest': 'Pistole zum Ausruhen senken und wieder heben',
-  'does.menu': 'dieser Bildschirm; hier wählt das Steuerkreuz Ausrüstung und Einstellungen',
+  'menu.pad': 'Steuerkreuz oder linker Stick: bewegen. [A]: auswählen oder ändern. [B]: zurück.',
   'pad.offer': 'Du hast einen Xbox-Controller? Schließ ihn an und drücke eine beliebige Taste.',
   unlock: 'Der Browser schaltet den Ton erst nach einem Mausklick ein. Klicke einmal auf die Seite, danach brauchst du die Maus nicht mehr.',
   resist: 'Abzugswiderstand: Druckpunkt, dann bricht der Schuss',

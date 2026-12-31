@@ -129,8 +129,22 @@ form .quiet { grid-column: 1 / -1; margin: 0; line-height: 1.35; }
 #specs dd { font-size: 15px; font-variant-numeric: tabular-nums; }
 body:not(.with-lamp) .lamp-only, body:not(.with-dot) .dot-only, body.with-dot .iron-only, body.with-dot:not(.with-cover) .gaze-only, body:not(.with-cover) .cover-only, body:not(.with-hammer) .hammer-only, body:not(.bare) .bare-only, body:not(.with-auto) .auto-only, body:not(.wide-target) .plates-only { display: none; }
 input:disabled { opacity: 0.4; }
-/* Строка, которую выбрала крестовина контроллера. */
-body.by-pad form label.on { color: var(--ink); outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+/* Рамка контроллера: где стоит, то и нажмёт A. */
+body.by-pad #console :focus { outline: none; }
+#console :is(label, button) { scroll-margin: 12px; } /* чтобы рамку не срезало краем листа */
+body.by-pad #console :is(label:focus-within, button:focus, li:focus) { color: var(--ink); outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+body.by-pad #console button:focus { border-radius: 8px; }
+body.by-pad #console #go:focus { color: #1b1509; }
+body.by-pad #console li:focus { outline-offset: -2px; }
+body.by-pad #console label.held { outline-color: var(--accent); }
+label.held output::before { content: '◂ '; color: var(--accent); }
+label.held output::after { content: ' ▸'; color: var(--accent); }
+body.by-pad #go:not(:focus)::after { visibility: hidden; } /* A сейчас нажмёт не её */
+.face > .quiet { margin-top: 12px; font-size: 13px; color: var(--quiet); }
+#picker { position: fixed; z-index: 3; margin: 0; padding: 5px; list-style: none; max-height: calc(100% - 16px); overflow: auto; background: #2a2d32; border: 1px solid #54585f; border-radius: 8px; box-shadow: 0 12px 36px rgb(0 0 0 / 0.6); }
+#picker li { padding: 7px 12px; border-radius: 5px; white-space: nowrap; }
+#picker li.on { background: var(--accent); color: #1b1509; }
+#picker li.off { opacity: 0.4; }
 .check { display: flex; gap: 6px; align-items: center; color: var(--ink); }
 .check input { accent-color: var(--accent); }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }

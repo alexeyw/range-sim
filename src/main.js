@@ -18,6 +18,7 @@ import { handheld } from './view/handheld.js';
 import { Hud, label } from './view/hud.js';
 import { write } from './view/keys.js';
 import { Coach, Lesson, lessonCard } from './view/lesson.js';
+import { Menu } from './view/menu.js';
 import { Marks } from './view/marks.js';
 import { Pace } from './view/pace.js';
 import { buildRoom } from './view/room.js';
@@ -171,10 +172,14 @@ function setRunning(on) {
   touch.clear();
   if (!on) resistance.set(null);
   if (on) {
+    menu.drop();
     hud.forget();
     hud.monitor();
     document.activeElement?.blur();
-  } else hud.console();
+  } else {
+    hud.console();
+    if (device === 'pad') menu.enter(pad.push);
+  }
 }
 
 // Просит браузер отдать мышь целиком. Сразу после Esc он отказывает около секунды,
@@ -316,22 +321,18 @@ function applyPad(dt) {
     // Контроллер отключился или окно ушло в фон: палец и дыхание отпускаем.
     if (device === 'pad') {
       if (running) stop();
+      menu.drop();
       useDevice(hands);
     }
     return;
   }
-  if (input.active) useDevice('pad');
-  if (device !== 'pad') return;
-  const { pressed, turn } = input;
-  if (!running) {
-    if (go.disabled) return;
-    if (pressed.has('a') || pressed.has('menu')) go.click();
-    else if (pressed.has('x') && !fresh.hidden) fresh.click();
-    else if (pressed.has('view') && !drill.hidden) drill.click();
-    else if (pressed.has('y')) other.click();
-    else choose(pressed);
-    return;
+  if (input.active && device !== 'pad') {
+    useDevice('pad');
+    if (!running) menu.enter(pad.push);
   }
+  if (device !== 'pad') return;
+  const { turn } = input;
+  if (!running) return steer(input, dt);
   const speed = settings.stick * dt;
   act(input, { x: turn.x * speed, y: turn.y * speed }, Math.abs(turn.y) > 0.1);
 }
@@ -359,7 +360,10 @@ let touched = -Infinity;
 // После касания браузер присылает ещё и нажатие «мыши». Оно лишнее.
 const echo = (e) => e.timeStamp - touched < 1000;
 document.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'touch') return;
+  if (e.pointerType !== 'touch') {
+    if (!running) useDevice('mouse'); // щёлкнули в меню: рамка контроллера уходит, A снова выводит на рубеж
+    return;
+  }
   touched = e.timeStamp;
   useDevice('touch');
 }, { capture: true });
@@ -393,26 +397,20 @@ function applyTouch(dt) {
 // Телефон в руках дрожит сам, поэтому нарисованной дрожи с ним меньше.
 const steady = () => { range.body.shake = settings.shake * (tilting ? 0.3 : 1); };
 
-// Настройки с крестовины: вверх и вниз — строка, влево и вправо — значение.
-let row = null;
-function choose(pressed) {
-  const step = pressed.has('down') - pressed.has('up'), turn = pressed.has('right') - pressed.has('left');
-  if (!step && !turn) return;
-  const fields = [...form.elements].filter((e) => e.matches('select, input') && !e.disabled && e.offsetParent);
-  const at = fields.findIndex((e) => e.name === row);
-  if (step || at < 0) row = fields[at < 0 ? 0 : (at + step + fields.length) % fields.length].name;
-  else {
-    const field = fields[at];
-    if (field.type === 'checkbox') field.checked = !field.checked;
-    else if (field.type === 'range') turn > 0 ? field.stepUp() : field.stepDown();
-    else {
-      const free = [...field.options].filter((o) => !o.disabled);
-      field.value = free[(free.findIndex((o) => o.selected) + turn + free.length) % free.length].value;
-    }
-    field.dispatchEvent(new Event('input', { bubbles: true }));
+// Меню с контроллера. X, View и Y нажимают свои кнопки откуда угодно, Menu возвращает на рубеж.
+function steer(input, dt) {
+  const { pressed } = input;
+  if (go.disabled) { // пистолет ещё грузится: настройки менять можно, на рубеж нельзя
+    for (const name of ['menu', 'x', 'view', 'y']) pressed.delete(name);
+    if (document.activeElement?.closest('.buttons')) pressed.delete('a');
   }
-  for (const label of form.querySelectorAll('label')) label.classList.toggle('on', label.contains(form.elements[row]));
-  form.elements[row].scrollIntoView({ block: 'nearest' });
+  if (pressed.has('menu')) return go.click();
+  if (!menu.held) {
+    if (pressed.has('x') && !fresh.hidden) return fresh.click();
+    if (pressed.has('view') && !drill.hidden) return drill.click();
+    if (pressed.has('y')) return other.click();
+  }
+  if (menu.update(input, dt) && !go.disabled && mode() !== 'new') go.click();
 }
 
 // Нажатие на контроллере браузер не считает разрешением на звук, а щелчок и клавишу считает.
@@ -670,6 +668,7 @@ async function equip() {
 
 // ——— Обучение ———
 const [other, fresh, drill] = ['other', 'fresh', 'drill'].map((id) => document.getElementById(id));
+const menu = new Menu(document.getElementById('console'), go);
 let swung = { x: 0, y: 0 }; // куда смотрели руки в прошлом кадре
 function learn() {
   lesson.start();

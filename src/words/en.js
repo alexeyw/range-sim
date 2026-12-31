@@ -37,7 +37,7 @@ export default {
   'does.focus': 'look at the target or back at the front sight',
   'does.optic': 'look at the optic or back at the target',
   'does.rest': 'lower the pistol to rest, and raise it',
-  'does.menu': 'this screen, where the D-pad picks gear and settings',
+  'menu.pad': 'D-pad or left stick: move. [A]: select or change. [B]: back.',
   'pad.offer': 'Got an Xbox controller? Connect it and press any button on it.',
   unlock: 'The browser turns sound on only after a mouse click. Click the page once, then you can put the mouse away.',
   resist: 'Trigger resistance: a wall, then the break',

@@ -104,12 +104,14 @@ export class Hud {
     this.chosen = null;
     this.forget();
     $('pull-steps').innerHTML = PULL_TIMES.map(() => '<u></u>').join('');
-    $('shots').addEventListener('mouseover', (e) => {
+    // Навели мышь или рамку контроллера.
+    for (const type of ['mouseover', 'focusin']) $('shots').addEventListener(type, (e) => {
       const n = Number(e.target.closest('li')?.dataset.n);
       const shot = (this.stage ?? range).shots.find((s) => s.n === n);
       if (shot && shot !== this.chosen) {
         this.chosen = shot;
         this.console();
+        if (type === 'focusin') $('shots').querySelector(`[data-n="${n}"]`).focus({ preventScroll: true });
       }
     });
     $('walk').addEventListener('click', (e) => {
@@ -207,7 +209,7 @@ export class Hud {
     $('results').replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
     $('chosen').innerHTML = this.chosen ? `${picture(shown, this.chosen, false)}<p>${offset(this.chosen)}</p>` : '';
     $('shots').innerHTML = shots
-      .map((shot) => `<li data-n="${shot.n}" class="${shot === this.chosen ? 'chosen' : ''}"><span>${shot.n}</span><b>${label(shot)}</b>${picture(shown, shot, true)}<span>${verdict(shot)}</span></li>`)
+      .map((shot) => `<li tabindex="-1" data-n="${shot.n}" class="${shot === this.chosen ? 'chosen' : ''}"><span>${shot.n}</span><b>${label(shot)}</b>${picture(shown, shot, true)}<span>${verdict(shot)}</span></li>`)
       .reverse()
       .join('');
   }

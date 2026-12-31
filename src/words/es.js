@@ -37,7 +37,7 @@ export default {
   'does.focus': 'mirar el blanco o volver al punto de mira',
   'does.optic': 'mirar el visor o volver al blanco',
   'does.rest': 'bajar la pistola para descansar y volver a subirla',
-  'does.menu': 'esta pantalla; en ella la cruceta elige el equipo y los ajustes',
+  'menu.pad': 'Cruceta o palanca izquierda: moverse. [A]: elegir o cambiar. [B]: volver.',
   'pad.offer': '¿Tienes un mando de Xbox? Conéctalo y pulsa cualquier botón.',
   unlock: 'El navegador activa el sonido solo tras un clic del ratón. Haz clic una vez en la página y ya no lo necesitarás.',
   resist: 'Resistencia del gatillo: tope y disparo',

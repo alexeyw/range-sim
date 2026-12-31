@@ -24,6 +24,17 @@ export function squeezeAt(value) {
   return Math.min(1.08, (value - TOUCH) / (BREAK - TOUCH));
 }
 
+// Куда толкают крестовину или левый стик в меню: up, down, left, right или null. last — куда толкали только что:
+// у порога и на диагонали рамка не должна прыгать туда-сюда.
+export function pushed(held, [x = 0, y = 0], last = null) {
+  const key = ['up', 'down', 'left', 'right'].find((side) => held.has(side));
+  if (key) return key;
+  if (Math.max(Math.abs(x), Math.abs(y)) < (last ? 0.35 : 0.55)) return null;
+  const upright = last ? (last === 'up' || last === 'down' ? 1.4 : 0.7) : 1;
+  if (Math.abs(y) * upright > Math.abs(x)) return y > 0 ? 'down' : 'up';
+  return x > 0 ? 'right' : 'left';
+}
+
 // Отдача и щелчки в ладонях: длительность, мс, и сила моторов — тяжёлого, лёгкого, под курком.
 const RUMBLE = {
   shot: [130, 1, 0.8, 0.9],
@@ -41,6 +52,7 @@ export class Pad {
     this.source = source;
     this.held = new Set();
     this.device = null;
+    this.push = null;
   }
 
   // Что сейчас делают руки; null — контроллера нет. Кнопки в pressed появляются один раз на нажатие.
@@ -53,6 +65,7 @@ export class Pad {
     const pad = this.device;
     if (!pad) {
       this.held.clear();
+      this.push = null;
       return null;
     }
     const pressed = new Set();
@@ -66,9 +79,11 @@ export class Pad {
     const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes;
     const left = stickSpeed(lx, ly), right = stickSpeed(rx, ry);
     const turn = { x: left.x + right.x, y: left.y + right.y };
+    this.push = pushed(this.held, [lx, ly], this.push);
+    const scroll = Math.abs(ry) > DEAD ? ry : 0;
     const squeeze = by(pad.buttons[RT].value);
     const breath = pad.buttons[LT].value > 0.3;
-    return { turn, squeeze, breath, pressed, active: Boolean(pressed.size || squeeze || breath || turn.x || turn.y) };
+    return { turn, squeeze, breath, pressed, push: this.push, scroll, active: Boolean(pressed.size || squeeze || breath || turn.x || turn.y) };
   }
 
   rumble(kind) {
