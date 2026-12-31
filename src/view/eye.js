@@ -11,6 +11,10 @@ import { handheld } from './handheld.js';
 // двоится мишень; смотришь на мишень — двоится пистолет. Образ неведущего глаза мозг
 // приглушает, но не убирает совсем.
 //
+// Заклеенный коллиматор: ведущий глаз видит в окне только ровную ленту и точку на ней. Где одному глазу
+// показывать нечего, мозг берёт картинку другого, и точка ложится на мишень. Стоит свести глаза на самом
+// прицеле, и второй глаз тоже видит ленту: мишень пропадает.
+//
 // Полное размытие дорогое, поэтому сначала считается черновик в половинном размере. Он же
 // отмечает, где рядом есть резкое. Там размытие считается заново в полном размере,
 // в остальных местах разницы не видно и берётся черновик.
@@ -23,6 +27,12 @@ const fragment = /* glsl */ `
   uniform sampler2D tSecond;
   uniform vec2 pixel;
   uniform float near, far, focus, blur, maxRadius, second;
+  // Заклеенное окно: cover — насколько прямо в него смотрят, place — где оно на экране, toWindow — из
+  // экрана в метры окна; dotAt — где точка, dotSize — её радиус и размытие, точек экрана.
+  uniform sampler2D tCrisp;
+  uniform float cover, crisp, corner, edge, dotLight, takesOver;
+  uniform mat2 toWindow;
+  uniform vec2 place, halfWindow, dotAt, dotSize;
   varying vec2 vUv;
 
   // Блик от вспышки бывает ярче, чем вмещает снимок: ограничиваем, иначе он испортит соседей.
@@ -94,6 +104,20 @@ const fragment = /* glsl */ `
     return result;
   }
 
+  // Насколько точка экрана внутри окна: углы скруглены, край размыт.
+  float inWindow() {
+    vec2 q = abs(toWindow * (vUv - place)) - halfWindow + corner;
+    return 1.0 - smoothstep(-edge, edge, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner);
+  }
+  // Точка прицела поверх картинки: размытая шире и бледнее.
+  vec3 withDot(vec3 color) {
+    float wide = length(dotSize), k = dotSize.x * dotSize.x / (wide * wide) * dotLight;
+    float r = length((vUv - dotAt) / pixel), soft = max(1.0, min(dotSize.x, dotSize.y));
+    float dot = 1.0 - smoothstep(wide - 0.5 * soft, wide + 0.7 * soft, r);
+    float halo = 0.10 * exp(-pow(r / (wide * 2.4), 2.0)) + 0.002 * exp(-r / (wide * 9.0));
+    return color * (1.0 - 0.9 * dot * k) + vec3(5.0, 0.10, 0.04) * (dot + halo) * k;
+  }
+
   void main() {
     float nearest, widest;
     #ifdef DRAFT
@@ -109,9 +133,17 @@ const fragment = /* glsl */ `
       if (second > 0.0) {
         // Корень примерно соответствует яркости, как её видит глаз: без него слабый
         // светлый образ на тёмном фоне выглядел бы почти настоящим.
-        vec3 seen = mix(sqrt(max(color, 0.0)), sqrt(max(texture2D(tSecond, vUv).rgb, 0.0)), second);
+        vec3 other = texture2D(tSecond, vUv).rgb;
+        float share = second;
+        if (cover > 0.0) {
+          float window = cover * inWindow();
+          share = mix(second, 1.0 - pow(1.0 - second, takesOver), window);
+          other = mix(other, min(textureLod(tCrisp, vUv, 0.0).rgb, vec3(30.0)), window * crisp);
+        }
+        vec3 seen = mix(sqrt(max(color, 0.0)), sqrt(max(other, 0.0)), share);
         color = seen * seen;
       }
+      if (dotLight > 0.0) color = withDot(color);
       gl_FragColor = vec4(color, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -130,6 +162,8 @@ function makeRetina(camera, taps) {
     tColor: value(frame.texture), tDepth: value(frame.depthTexture), tSecond: value(null),
     pixel: value(new THREE.Vector2()), near: value(camera.near), far: value(camera.far),
     focus: value(0.1), blur: value(0), maxRadius: value(1), second: value(0),
+    tCrisp: value(null), cover: value(0), crisp: value(0), corner: value(0), edge: value(1), dotLight: value(0), takesOver: value(1), toWindow: value(new THREE.Matrix2()),
+    place: value(new THREE.Vector2()), halfWindow: value(new THREE.Vector2()), dotAt: value(new THREE.Vector2()), dotSize: value(new THREE.Vector2(1, 0)),
   };
   const pass = (defines, own) => new THREE.ShaderMaterial({
     defines: { TAPS: taps, FINE_TAPS: 32, FINE: '4.0', ...defines },
@@ -160,6 +194,9 @@ export class Eye {
     // Второй образ приглушён: ему хватает половинного размера и одного черновика.
     this.other = makeRetina(this.camera, handheld ? 16 : 32);
     this.main.uniforms.tSecond.value = this.other.draft.texture;
+    this.main.uniforms.tCrisp.value = this.other.frame.texture;
+    this.main.uniforms.takesOver.value = params.takesOver;
+    this.covered = false; // смотрят через заклеенный коллиматор
 
     this.screen = new THREE.Scene();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.main.final);
@@ -190,7 +227,7 @@ export class Eye {
       retina.width = x;
     };
     fit(this.main, 1, 0.5);
-    fit(this.other, 0.5, 0.5);
+    fit(this.other, this.covered ? 1 : 0.5, 0.5); // мишень в заклеенном окне видит второй глаз: ей нужен полный размер
     this.camera.aspect = w / h;
     // На вертикальном экране телефона низ занят пальцами: прицел поднимаем.
     this.lift = handheld && h > w ? 0.15 : 0;
@@ -201,8 +238,12 @@ export class Eye {
   // focus — на какой дальности резко, диоптрии; converge — на какой сведены глаза, диоптрии: там
   // предмет не двоится. Обычно это одно и то же. at — точка, на которую глаза сведены; fov — угол обзора
   // по ширине, градусы; eyes — 'one', 'right' или 'left' (какой глаз ведущий);
-  // ghost — насколько заметен образ второго глаза, от 0 до 1.
-  render(scene, { focus, converge = focus, at, fov, eyes, ghost }, dt) {
+  // ghost — насколько заметен образ второго глаза, от 0 до 1; cover — заклеенное стекло прицела, если оно есть.
+  render(scene, { focus, converge = focus, at, fov, eyes, ghost, cover = null }, dt) {
+    if (this.covered !== Boolean(cover)) {
+      this.covered = Boolean(cover);
+      this.resize();
+    }
     const toward = (from, to, time) => from + (to - from) * Math.min(1, dt / time);
     this.focus = toward(this.focus, focus, 0.12);
     this.converge = toward(this.converge, converge, 0.12);
@@ -225,6 +266,7 @@ export class Eye {
       this.#capture(scene, this.secondCamera, this.other, halfWidth);
     }
     this.main.uniforms.second.value = both ? ghost * this.openness : 0;
+    this.#lookInto(cover, halfWidth);
     this.#pass(this.main.final, null);
   }
 
@@ -241,6 +283,43 @@ export class Eye {
     camera.position.copy(this.camera.position).add(new THREE.Vector3(shift, 0, 0).applyQuaternion(this.camera.quaternion));
     camera.quaternion.copy(this.camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -turn));
     camera.updateMatrixWorld();
+  }
+
+  // Где на экране заклеенное окно и точка в нём. Точка — свет, собранный в пучок вдоль оси прицела, поэтому
+  // видна в той стороне, куда смотрит эта ось, и для глаза она бесконечно далеко.
+  #lookInto(glass, halfWidth) {
+    const u = this.main.uniforms;
+    u.cover.value = u.dotLight.value = 0;
+    if (!glass) return;
+    const { width, height, corner, moa } = glass.userData;
+    const pupil = this.p.pupilOne + (this.p.pupilBoth - this.p.pupilOne) * this.openness;
+    const [x, y, back] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(glass.matrixWorld, i));
+    const middle = new THREE.Vector3().setFromMatrixPosition(glass.matrixWorld);
+    const ray = middle.clone().sub(this.camera.position), away = ray.length();
+    const slant = ray.angleTo(back.clone().negate());
+    if (slant > 0.35) return;
+    const onScreen = (p) => {
+      const q = p.project(this.camera);
+      return new THREE.Vector2(q.x / 2 + 0.5, q.y / 2 + 0.5);
+    };
+    const w = width / 2, h = height / 2;
+    u.place.value.copy(onScreen(middle.clone()));
+    const ex = onScreen(middle.clone().addScaledVector(x, w)).sub(u.place.value).divideScalar(w);
+    const ey = onScreen(middle.clone().addScaledVector(y, h)).sub(u.place.value).divideScalar(h);
+    const area = ex.x * ey.y - ey.x * ex.y;
+    u.toWindow.value.set(ey.y / area, -ey.x / area, -ex.y / area, ex.x / area);
+    u.halfWindow.value.set(w, h);
+    u.corner.value = corner;
+    u.edge.value = Math.max(2e-4, (pupil / 2) * Math.abs(1 - this.focus * away));
+    u.cover.value = 1 - THREE.MathUtils.smoothstep(slant, 0.15, 0.35);
+    u.crisp.value = 1 - THREE.MathUtils.smoothstep(this.focus, 0.3, 0.6);
+
+    u.dotAt.value.copy(onScreen(this.camera.position.clone().addScaledVector(back, -100)));
+    u.dotSize.value.set((moa / 2) * (this.main.width / 2 / halfWidth), this.focus * u.blur.value);
+    // У края окна зрачок закрыт рамкой наполовину, дальше точки не видно.
+    const at = u.dotAt.value.clone().sub(u.place.value);
+    const inside = (v, half) => Math.max(0, Math.min(1, (half - Math.abs(v)) / pupil + 0.5));
+    u.dotLight.value = inside((ey.y * at.x - ey.x * at.y) / area, w) * inside((ex.x * at.y - ex.y * at.x) / area, h);
   }
 
   // Кружок размытия на такой дальности, точек экрана.

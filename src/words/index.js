@@ -39,9 +39,21 @@ export function t(key, values = {}) {
 
 export const number = (v, digits = 0, options) => v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, ...options });
 export const percent = (v) => number(v, 0, { style: 'percent' });
-const unit = (name) => (v, digits) => number(v, digits, { style: 'unit', unit: name });
-export const meters = unit('meter');
-export const millimeters = (v, digits) => unit('millimeter')(v * 1000, digits);
-export const grams = (v) => unit('gram')(v * 1000);
+const unit = (v, name, digits, options) => number(v, digits, { style: 'unit', unit: name, ...options });
+
+// Единицы. Внутри игра считает в метрах, килограммах и ньютонах, а показывает то, что привычно игроку.
+// YARD — сколько метров в единице, которой меряют дистанцию.
+export const YARD = { metric: 1, imperial: 0.9144 };
+let imperial = false;
+export const measure = (units) => { imperial = units === 'imperial'; };
+export const yard = () => (imperial ? YARD.imperial : YARD.metric);
+// Ярды и фунты нужны в США. Узнаём их по часовому поясу: английский (США) стоит в браузерах по всему миру.
+const USA = /^(US\/.+|Pacific\/Honolulu|America\/(New_York|Detroit|Chicago|Menominee|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Indianapolis|Louisville|(Indiana|Kentucky|North_Dakota)\/.+))$/;
+export const customary = (zone) => (USA.test(zone) ? 'imperial' : 'metric');
+
+export const showDistance = (v) => unit(imperial ? v / YARD.imperial : v, imperial ? 'yard' : 'meter', 0, { maximumFractionDigits: 1 });
+// digits — знаков для миллиметров; дюйм крупнее, ему нужен ещё один.
+export const showSize = (v, digits = 0) => (imperial ? unit(v / 0.0254, 'inch', digits + 1) : unit(v * 1000, 'millimeter', digits));
+export const showMass = (v) => (imperial ? unit(v / 0.0283495, 'ounce', 1) : unit(v * 1000, 'gram'));
+export const showForce = (v) => (imperial ? unit(v / 4.44822, 'pound', 1) : t('unit.N', { value: number(v) }));
 export const seconds = (v, least, most = least) => t('unit.s', { value: number(v, least, { maximumFractionDigits: most }) });
-export const newtons = (v) => t('unit.N', { value: number(v) });

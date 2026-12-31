@@ -8,7 +8,7 @@ import { levels } from '../src/config/shooter.js';
 import { targets } from '../src/config/targets.js';
 import { CAUSES, direction } from '../src/sim/analysis.js';
 import { STEPS } from '../src/view/lesson.js';
-import { LANGUAGES, meters, millimeters, percent, preferred, seconds, speak, t } from '../src/words/index.js';
+import { customary, LANGUAGES, measure, percent, preferred, seconds, showDistance, showForce, showMass, showSize, speak, t, YARD } from '../src/words/index.js';
 
 const all = Object.entries(LANGUAGES);
 const russian = LANGUAGES.ru.words;
@@ -58,9 +58,11 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('cause', CAUSES);
   add('to', [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [-1, -1], [1, 1], [1, -1]].map(([x, y]) => direction(x, y)));
   add('hall', ['1', '0.25', '0.03']);
-  add('focus', ['front', 'target', 'split']);
+  add('units', Object.keys(YARD));
+  add('focus', ['front', 'target', 'split', 'optic']);
   add('eyes', ['one', 'right', 'left']);
   add('hint.eyes', ['front', 'target', 'split']);
+  add('hint.cover', ['target', 'optic', 'one']);
   add('stage', [...read('src/view/finger.js').match(/STAGES = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]));
   for (const device of ['mouse', 'pad', 'touch']) add(`hint.${device}`, ['lowered', 'empty', 'first']);
   for (const device of ['mouse', 'pad']) add(`hint.${device}`, ['idle', 'iron']);
@@ -71,7 +73,7 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('lesson.result', ['text']);
   add('lesson.skip', ['mouse', 'pad']);
   add('walk.again', ['front', 'target', 'split']);
-  add('walk.way', ['front', 'target', 'split', 'mixed']);
+  add('walk.way', ['front', 'target', 'split', 'optic', 'mixed']);
   add('open.one', ['word']);
   add('open.two', ['word']);
   for (const key of Object.keys(russian)) assert.ok(used.has(key) || code.includes(`'${key}'`), `ключ ${key} никто не берёт`);
@@ -88,16 +90,30 @@ test('числа, единицы и склонения по правилам я�
   const plain = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
   speak('ru');
   assert.deepEqual([1, 3, 17, 21].map((n) => t('rounds', { n })), ['патрон', 'патрона', 'патронов', 'патрон']);
-  assert.equal(plain(t('shots', { n: 2, distance: meters(10) })), '2 выстрела на 10 м');
-  assert.equal(plain(millimeters(0.0123, 1)), '12,3 мм');
+  assert.equal(plain(t('shots', { n: 2, distance: showDistance(10) })), '2 выстрела на 10 м');
+  assert.equal(plain(showSize(0.0123, 1)), '12,3 мм');
   assert.equal(plain(percent(0.93)), '93 %');
   assert.equal(seconds(0.12, 1, 2), '0,12 с');
   assert.equal(seconds(0.2, 1, 2), '0,2 с');
   speak('en');
-  assert.equal(t('shots', { n: 1, distance: meters(10) }), '1 shot at 10 m');
+  assert.equal(t('shots', { n: 1, distance: showDistance(10) }), '1 shot at 10 m');
   assert.equal(percent(0.93), '93%');
   speak('zh');
-  assert.equal(t('shots', { n: 5, distance: meters(10) }), '10米，共 5 发');
+  assert.equal(t('shots', { n: 5, distance: showDistance(10) }), '10米，共 5 发');
+});
+
+test('ярды, фунты, унции и дюймы', () => {
+  const all = () => [showDistance(10 * YARD.imperial), showDistance(10), showForce(26), showMass(0.795), showSize(0.0123), showSize(0.0123, 1)].map((s) => s.replace(/\s/g, ' '));
+  speak('en');
+  assert.deepEqual(all(), ['9.1 m', '10 m', '26 N', '795 g', '12 mm', '12.3 mm']);
+  measure('imperial');
+  assert.deepEqual(all(), ['10 yd', '10.9 yd', '5.8 lb', '28.0 oz', '0.5 in', '0.48 in']);
+  measure('metric');
+});
+
+test('единицы до выбора игрока — по часовому поясу', () => {
+  for (const zone of ['America/New_York', 'America/Los_Angeles', 'America/Indiana/Knox', 'US/Pacific', 'Pacific/Honolulu']) assert.equal(customary(zone), 'imperial', zone);
+  for (const zone of ['America/Toronto', 'America/Mexico_City', 'America/Argentina/Salta', 'Europe/Madrid', 'UTC', undefined]) assert.equal(customary(zone), 'metric', zone);
 });
 
 // Клавиши игра узнаёт по месту, а в справке они названы буквой. Совпадает это, только пока буква стоит

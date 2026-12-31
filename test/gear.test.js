@@ -92,6 +92,14 @@ test('коллиматор: точка показывает, куда уйдёт
   assert.ok(Math.abs(shot.sight.x) < 0.011);
 });
 
+test('заклейка на коллиматоре меняет только то, что видно', () => {
+  const [open, taped] = ['dot', 'covered'].map((sight) => assemble(fullsize, { sight }));
+  assert.equal(taped.sights.covered, true);
+  assert.ok(!open.sights.covered);
+  const { covered, ...sights } = taped.sights;
+  assert.deepEqual({ ...taped, sights, fitted: open.fitted }, open);
+});
+
 test('самовзвод: первый выстрел тяжёлый и длинный, дальше курок взводит затвор', () => {
   const r = make(hammerfired, {}, { pullTime: 0.9 });
   const force = [], rest = [];

@@ -16,7 +16,7 @@ The bullet goes where the sights point at the moment the shot breaks. If your ha
 | --- | --- |
 | Pistols | four in 9 mm: full-size, short slide, long slide, and one with a hammer, whose first shot is double action |
 | Targets | ISSF 25 m, a training bullseye, IPSC cardboard, six falling plates against the clock |
-| Gear | fiber-optic sights, red dot, compensator, weapon light, competition trigger |
+| Gear | fiber-optic sights, red dot, occluded dot, compensator, weapon light, competition trigger |
 
 Gear changes how the pistol behaves, not only how it looks: mass, balance, muzzle rise, sight line, bullet speed. The hammer-fired pistol has no rail, thread or optic cut, so it only takes the trigger.
 
@@ -24,11 +24,15 @@ You can shoot with one eye closed or both open. With both open you see double, a
 
 You can move your focus from the front sight to the target and back between shots, or while you press. The one you look at is sharp, the other is blurred. With both eyes open there is a third way, picked in the menu: the eyes stay on the target while the front sight is sharp. The target is blurred but single, and the pistol splits in two.
 
-The first visit starts with a lesson at the firing line: five short steps, each one ends when you have done it. You can skip it or take it again from the menu.
+The occluded dot is a red dot with tape over the front glass, a way to practice looking at the target. Your aiming eye sees the dot on the tape and the other eye sees the target, so together the dot sits on the target. Look at the optic instead (T) and the target disappears. How strongly the second eye takes over in the window is my guess, and it differs from person to person.
+
+The first visit starts with a lesson at the firing line: five short steps, each one ends when you have done it. You can skip it or take it again from the menu. The lesson uses its own bullseye and gives you back your target and distance when it ends.
 
 The menu also has a walk-back drill: five shots at an IPSC cardboard target from 5 m, then the target moves back to 7, 10, 15 and 25 m, five shots at each. It is not pass or fail. The result shows how far out every shot stays in the A zone, where shots start to leave it, and the sight picture of each one. You can repeat it with another focus and compare the runs side by side. The focus only changes what you see: the simulator adds no scatter for it, so the comparison shows how well you aim with each picture, not how your eyes affect real shooting. Five shots per distance is a small sample, so a difference of one or two hits may be luck.
 
 The game speaks English, Spanish, French, German, Italian, Chinese, Hindi and Russian. It starts in your browser's language.
+
+Units are your choice too: meters, grams and newtons, or yards, ounces, pounds and inches. With yards the target really hangs at 10 yards, not at 10 meters under another name. The game starts with yards if your clock is set to a US time zone.
 
 ## Controls
 

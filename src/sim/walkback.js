@@ -3,7 +3,7 @@
 import { explain } from './analysis.js';
 import { summary } from './scoring.js';
 
-export const DISTANCES = [5, 7, 10, 15, 25];
+export const DISTANCES = [5, 7, 10, 15, 25]; // метров или ярдов
 export const SERIES = 5;
 const LOOK = 1.6; // с: столько мишень стоит после последнего выстрела серии, чтобы увидеть попадание
 
@@ -28,8 +28,9 @@ export class WalkBack {
     });
   }
 
-  start() {
-    Object.assign(this, { on: true, stages: [] });
+  // yard — метров в единице, которой игрок меряет дистанцию.
+  start(yard = 1) {
+    Object.assign(this, { on: true, stages: [], distances: DISTANCES.map((d) => d * yard) });
     this.#ways.clear();
     this.#hang(false);
   }
@@ -37,7 +38,7 @@ export class WalkBack {
   #hang(ride) {
     this.shots = [];
     this.#pause = 0;
-    this.range.newTarget({ target: this.target, distance: DISTANCES[this.stages.length], ride });
+    this.range.newTarget({ target: this.target, distance: this.distances[this.stages.length], ride });
   }
 
   // Возвращает итог, когда отстреляна последняя дистанция.
@@ -56,9 +57,9 @@ export class WalkBack {
   // Закончить раньше: в итог идут только полные серии, а если их нет, то и итога нет.
   stop() {
     this.on = false;
-    const { stages } = this;
+    const { stages, distances } = this;
     const way = this.#ways.size > 1 ? 'mixed' : [...this.#ways][0];
-    return stages.length ? { stages, way } : null;
+    return stages.length ? { stages, way, distances } : null;
   }
 }
 

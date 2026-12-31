@@ -6,7 +6,7 @@ import { DEFAULT_PULL, levels, PULL_TIMES, shooter } from './config/shooter.js';
 import { targets } from './config/targets.js';
 import { assemble } from './sim/assemble.js';
 import { Range } from './sim/range.js';
-import { WalkBack } from './sim/walkback.js';
+import { DISTANCES, WalkBack } from './sim/walkback.js';
 import { Armory } from './view/armory.js';
 import { loadAssets } from './view/assets.js';
 import { Casings } from './view/brass.js';
@@ -25,7 +25,7 @@ import { buildTarget } from './view/target.js';
 import { Tilt } from './view/tilt.js';
 import { buzz, Touch } from './view/touch.js';
 import { walkCard } from './view/walk.js';
-import { grams, LANGUAGES, meters, newtons, number, percent, preferred, speak, t } from './words/index.js';
+import { customary, LANGUAGES, measure, number, percent, preferred, showDistance, showForce, showMass, speak, t, yard, YARD } from './words/index.js';
 
 const DEFAULTS = {
   target: 'issf25', pistol: 'fullsize', sight: 'stock', muzzle: 'none', light: 'none', trigger: 'stock', lamp: true, hall: 1,
@@ -48,11 +48,17 @@ function translate() {
   for (const e of document.querySelectorAll('[data-t]')) write(e, t(e.dataset.t));
 }
 translate();
+if (!DISTANCES.includes(settings.distance)) settings.distance = DEFAULTS.distance;
+if (!(settings.units in YARD)) settings.units = customary(Intl.DateTimeFormat().resolvedOptions().timeZone);
+measure(settings.units);
+// Дистанция в настройках — число из списка, метров или ярдов. До железа не меньше семи метров.
+const reachable = (target, d) => d * yard() >= (target.nearest ?? 0);
+const allowed = (target) => DISTANCES.find((d) => d >= settings.distance && reachable(target, d));
 const chosenPistol = () => assemble(pistols[settings.pistol], settings);
 
 const range = new Range({
   pistol: chosenPistol(), ammo: fmj124, target: targets[settings.target], shooter,
-  level: levels[settings.level], distance: settings.distance, pullTime: PULL_TIMES[settings.pull],
+  level: levels[settings.level], distance: allowed(targets[settings.target]) * yard(), pullTime: PULL_TIMES[settings.pull],
   seed: (Math.random() * 2 ** 32) >>> 0,
 });
 range.body.shake = settings.shake;
@@ -187,6 +193,7 @@ async function begin() {
   steady();
   if (tilting) tilt.hold(middle());
   if (range.lowered) range.body.aim.y = -0.05;
+  if (borrowed && !lesson.step && !walk.on) chosenTarget(); // обучение прошли до конца и посмотрели итог
   explainEyes();
   setRunning(true);
 }
@@ -418,9 +425,11 @@ function showDevice(connected = Boolean(pad.device)) {
 let leading = settings.eyes === 'left' ? 'left' : 'right';
 let tipUntil = 0; // до какого момента показывать, почему двоится
 const explained = new Set(); // про какой взгляд уже рассказали: переводят его часто, каждый раз повторять незачем
+const covered = () => Boolean(range.pistol.sights.covered);
+const story = () => (covered() ? `cover.${settings.eyes === 'one' ? 'one' : gazing()}` : settings.eyes === 'one' ? null : `eyes.${gazing()}`);
 const explainEyes = () => {
-  tipUntil = settings.eyes === 'one' ? 0 : performance.now() + 10000;
-  if (tipUntil) explained.add(gazing());
+  tipUntil = story() ? performance.now() + 10000 : 0;
+  explained.add(story());
 };
 function toggleEyes() {
   settings.eyes = settings.eyes === 'one' ? leading : 'one';
@@ -431,7 +440,11 @@ function toggleEyes() {
 
 // Куда смотрит стрелок: front — на мушку, target — на мишень, split — глаза сведены на мишени, а резкая мушка.
 // Через коллиматор всегда смотрят на мишень. Одним глазом split не отличить от front: двоиться нечему.
+// С заклеенным можно перевести взгляд на сам прицел (optic) и увидеть, как мишень пропадает. Настройку для
+// мушки это не трогает и дальше этого раза не помнится.
+let onOptic = false;
 const gazing = () => {
+  if (covered()) return onOptic ? 'optic' : 'target';
   if (range.pistol.sights.kind === 'dot') return 'target';
   return settings.focus === 'split' && settings.eyes === 'one' ? 'front' : settings.focus;
 };
@@ -445,9 +458,10 @@ function gazeAt(way) {
 // Перевести взгляд на мишень или обратно на мушку. Стрелки выбирают это под каждый выстрел: близко и быстро —
 // мишень, далеко и точно — мушка. Когда именно, решает игрок.
 function toggleFocus() {
-  if (range.pistol.sights.kind === 'dot') return;
-  settings.focus = settings.focus === 'target' ? sharp : 'target';
-  if (settings.eyes !== 'one' && !explained.has(gazing())) explainEyes();
+  if (covered()) onOptic = !onOptic;
+  else if (range.pistol.sights.kind === 'dot') return;
+  else settings.focus = settings.focus === 'target' ? sharp : 'target';
+  if (!explained.has(story())) explainEyes();
   showSettings();
   save();
 }
@@ -487,14 +501,13 @@ function applyMouse(dt) {
 const form = document.getElementById('settings');
 const save = () => localStorage.setItem(STORE, JSON.stringify(settings));
 
-const TEXT = ['target', 'pistol', 'sight', 'muzzle', 'light', 'trigger', 'level', 'focus', 'eyes', 'language']; // остальные — числа
-const DISTANCES = [5, 7, 10, 15, 25];
-const CHOICES = { target: Object.keys(targets), level: Object.keys(levels), focus: ['front', 'target', 'split'], eyes: ['one', 'right', 'left'], hall: [1, 0.25, 0.03] };
+const TEXT = ['target', 'pistol', 'sight', 'muzzle', 'light', 'trigger', 'level', 'focus', 'eyes', 'language', 'units']; // остальные — числа
+const CHOICES = { target: Object.keys(targets), level: Object.keys(levels), focus: ['front', 'target', 'split'], eyes: ['one', 'right', 'left'], hall: [1, 0.25, 0.03], units: Object.keys(YARD) };
 const options = (name, list) => form.elements[name].replaceChildren(...list.map(([value, text]) => new Option(text, value)));
 const named = (name, ids) => options(name, ids.map((id) => [id, t(`${name}.${id}`)]));
 function fillLists() {
   for (const [name, ids] of Object.entries(CHOICES)) named(name, ids);
-  options('distance', DISTANCES.map((d) => [d, meters(d)]));
+  options('distance', DISTANCES.map((d) => [d, showDistance(d * yard())]));
   options('pistol', Object.values(pistols).map((p) => [p.id, t(`pistol.${p.id}`)]));
   options('language', Object.entries(LANGUAGES).map(([code, { name }]) => [code, name]));
 }
@@ -509,11 +522,11 @@ function showGear() {
     form.elements[slot].disabled = walk.on || list.length < 2;
   }
   // Посреди упражнения условия не меняют: иначе серии не сравнить.
-  for (const name of ['target', 'distance', 'pistol', 'level', 'shake']) form.elements[name].disabled = walk.on;
+  for (const name of ['target', 'distance', 'pistol', 'level', 'shake', 'units']) form.elements[name].disabled = walk.on;
   const { trigger, doubleAction, body, rise } = pistol;
-  const force = (p) => newtons(p.breakForce);
+  const force = (p) => showForce(p.breakForce);
   const rows = [
-    ['spec.mass', grams(body.massLoaded)],
+    ['spec.mass', showMass(body.massLoaded)],
     [doubleAction ? 'spec.triggers' : 'spec.trigger', doubleAction ? `${force(doubleAction)}, ${force(trigger)}` : force(trigger)],
     ['spec.rise', percent(rise)],
     ['spec.rounds', pistol.capacity],
@@ -521,17 +534,20 @@ function showGear() {
   document.getElementById('specs').innerHTML = rows.map(([name, value]) => `<div><dt>${t(name)}</dt><dd>${value}</dd></div>`).join('');
   document.body.classList.toggle('with-lamp', pistol.fitted.light !== 'none');
   document.body.classList.toggle('with-dot', pistol.sights.kind === 'dot');
+  document.body.classList.toggle('with-cover', covered());
+  document.body.classList.toggle('bare', ['sight', 'muzzle', 'light'].every((slot) => pistol.slots[slot].length < 2));
   document.body.classList.toggle('with-hammer', Boolean(doubleAction));
 }
 
 function showSettings() {
-  for (const name of ['language', 'target', 'pistol', 'distance', 'level', 'eyes', 'hall', 'ghost', 'shake', 'fov', 'sensitivity', 'stick', 'drag', 'tiltGain', 'volume', 'muffs']) form.elements[name].value = settings[name];
-  form.elements.target.value = range.target.id; // в упражнении мишень своя
+  for (const name of ['language', 'units', 'target', 'pistol', 'distance', 'level', 'eyes', 'hall', 'ghost', 'shake', 'fov', 'sensitivity', 'stick', 'drag', 'tiltGain', 'volume', 'muffs']) form.elements[name].value = settings[name];
+  form.elements.target.value = walk.on ? range.target.id : settings.target; // в упражнении мишень своя
   showGear();
+  named('focus', covered() ? ['target', 'optic'] : CHOICES.focus);
   form.elements.focus.value = gazing();
-  form.elements.focus.disabled = range.pistol.sights.kind === 'dot'; // через коллиматор смотрят на мишень, выбора тут нет
-  for (const option of form.elements.distance.options) option.disabled = Number(option.value) < (range.target.nearest ?? 0);
-  form.elements.distance.value = range.goal;
+  form.elements.focus.disabled = range.pistol.sights.kind === 'dot' && !covered(); // через коллиматор смотрят на мишень, выбора тут нет
+  for (const option of form.elements.distance.options) option.disabled = !walk.on && !reachable(targets[settings.target], Number(option.value));
+  form.elements.distance.value = walk.on ? DISTANCES[walk.stages.length] : allowed(targets[settings.target]);
   form.elements.panel.checked = settings.panel;
   form.elements.tilt.checked = settings.tilt;
   document.body.classList.toggle('with-tilt', settings.tilt);
@@ -548,7 +564,8 @@ function showSettings() {
 }
 document.getElementById('console').addEventListener('input', (e) => {
   const { name, value, type, checked } = e.target;
-  settings[name] = type === 'checkbox' ? checked : TEXT.includes(name) ? value : Number(value);
+  if (name === 'focus' && covered()) onOptic = value === 'optic';
+  else settings[name] = type === 'checkbox' ? checked : TEXT.includes(name) ? value : Number(value);
   if (name === 'distance' || name === 'target') {
     chosenTarget();
     hud.console();
@@ -560,18 +577,36 @@ document.getElementById('console').addEventListener('input', (e) => {
     hud.console();
     hud.monitor();
   }
+  if (name === 'units') {
+    measure(value);
+    fillLists();
+    if (!range.shots.length) chosenTarget(); // было 10 метров, стало 10 ярдов; отстрелянное не трогаем
+    hud.console();
+    hud.monitor();
+  }
   if (name === 'hall') showLight();
   if (name === 'level') range.body.level = levels[value];
   if (name === 'shake') steady();
   if (name === 'eyes' && value !== 'one') leading = value;
-  if (name === 'focus') gazeAt(value);
+  if (name === 'focus' && !covered()) gazeAt(value);
+  if (name === 'sight') {
+    onOptic = false;
+    if (value === 'covered' && settings.eyes === 'one') settings.eyes = leading; // одному глазу за заклейкой ничего не видно
+  }
   if (name === 'volume') sound.setVolume(settings.volume);
   if (name === 'muffs') sound.setMuffs(settings.muffs);
   showSettings();
   save();
 });
 
-const chosenTarget = () => range.newTarget({ target: targets[settings.target], distance: settings.distance });
+// Вешает мишень. Карточки обучения говорят про чёрный круг, и попасть в него должно быть нетрудно:
+// если у игрока выбрано другое, на время обучения висит круг, а его выбор остаётся в настройках.
+let borrowed = false;
+function chosenTarget() {
+  const target = targets[settings.target], distance = allowed(target);
+  borrowed = Boolean(lesson.step) && (target.id !== 'issf25' || distance > 10);
+  range.newTarget(borrowed ? { target: targets.issf25, distance: 10 * yard() } : { target, distance: distance * yard() });
+}
 
 // Берёт выбранный пистолет с обвесом. Пока модель грузится, на рубеж не выйти.
 let request = 0;
@@ -603,18 +638,14 @@ async function equip() {
 const [other, fresh, drill] = ['other', 'fresh', 'drill'].map((id) => document.getElementById(id));
 let swung = { x: 0, y: 0 }; // куда смотрели руки в прошлом кадре
 function learn() {
-  // Карточки говорят про чёрный круг, и попасть в него должно быть нетрудно.
-  if (settings.target !== 'issf25' || settings.distance > 10) {
-    Object.assign(settings, { target: 'issf25', distance: 10 });
-    range.newTarget({ target: targets.issf25, distance: 10 });
-    showSettings();
-  }
   lesson.start();
+  if (range.target.id !== 'issf25' || range.goal > 10 * yard()) chosenTarget();
 }
 function endLesson() {
   if (!lesson.step) return;
   lesson.stop();
   learned();
+  if (borrowed) chosenTarget();
 }
 function learned() {
   if (settings.learned) return;
@@ -628,7 +659,7 @@ function teach(dt) {
   swung = { x: aim.x, y: aim.y };
   if (lesson.step === 'done') learned();
   const dot = range.pistol.sights.kind === 'dot', last = range.shots.at(-1);
-  coach.draw(walk.on ? walkCard(walk) : lesson.step ? lessonCard(lesson, { device, tilting, dot, blurred: gazing() !== 'target', value: last ? label(last) : '' }) : null);
+  coach.draw(walk.on ? walkCard(walk) : lesson.step ? lessonCard(lesson, { device, tilting, dot, blurred: gazing() !== 'target', value: last ? label(last) : '', borrowed: borrowed && showDistance(range.goal) }) : null);
 }
 document.querySelector('#coach button').addEventListener('click', endLesson);
 go.addEventListener('click', () => {
@@ -651,7 +682,7 @@ other.addEventListener('click', () => {
   begin();
 });
 fresh.addEventListener('click', () => {
-  range.newTarget();
+  chosenTarget();
   hud.console();
 });
 
@@ -662,14 +693,14 @@ drill.addEventListener('click', () => {
   if (hud.again) gazeAt(hud.again);
   settings.learned = true;
   save();
-  walk.start();
+  walk.start(yard());
   begin();
 });
 // Возвращает мишень игрока и готовит итог. run — null, если ни одной серии до конца не отстреляли.
 function endWalk(run) {
   chosenTarget();
   if (!run) return;
-  const now = JSON.stringify([range.pistol.id, range.pistol.fitted, settings.level, settings.shake]);
+  const now = JSON.stringify([range.pistol.id, range.pistol.fitted, settings.level, settings.shake, settings.units]);
   if (now !== terms) runs = [];
   terms = now;
   runs = [run, ...runs.filter((r) => r.way !== run.way)].slice(0, 3); // больше столбцов на телефон не влезет
@@ -753,23 +784,24 @@ function frame(dt) {
   const aiming = reaches(aim);
   const onHands = busy > 0.3;
   const down = range.lowered || onHands;
-  const { sights } = range.pistol;
+  const { sights, mounts } = range.pistol;
   const way = gazing();
-  const onFront = (way === 'front' && aiming) || down; // опустил — смотришь на руки
-  const near = onHands ? gaze.copy(GRIP).applyMatrix4(weapon.gun.matrixWorld).distanceTo(head) : shooter.eyeToRearSight + sights.radius;
+  const spot = way === 'optic' ? [0, sights.height, mounts.dot] : [0, 0, -sights.radius]; // место на прицеле, куда смотрят
+  const onFront = ((way === 'front' || way === 'optic') && aiming) || down; // опустил — смотришь на руки
+  const near = onHands ? gaze.copy(GRIP).applyMatrix4(weapon.gun.matrixWorld).distanceTo(head) : shooter.eyeToRearSight - spot[2];
   const converge = 1 / (onFront ? near : range.distance);
   const focus = way === 'split' && aiming ? 1 / near : converge; // глаза на мишени, а резкость на мушке
-  if (onHands) { /* взгляд уже на рукоятке */ } else if (onFront) gaze.fromArray(pose.point([0, 0, -sights.radius])).add(head);
+  if (onHands) { /* взгляд уже на рукоятке */ } else if (onFront) gaze.fromArray(pose.point(spot)).add(head);
   else gaze.set(range.plates ? aim.x * range.distance : 0, head.y, -range.distance);
   hung.update(range);
   if (hung.group.position.z !== -range.distance) hung.place(shooter.eyeHeight, range.distance); // едет
   hung.soften(eye.blurAt(range.distance));
-  eye.render(scene, { focus, converge, at: gaze, fov: (down ? Math.max(settings.fov, 46) : settings.fov) * (eye.lift ? 0.68 : 1), eyes: settings.eyes, ghost: settings.ghost }, dt);
+  eye.render(scene, { focus, converge, at: gaze, fov: (down ? Math.max(settings.fov, 46) : settings.fov) * (eye.lift ? 0.68 : 1), eyes: settings.eyes, ghost: settings.ghost, cover: weapon.gun.visible ? weapon.cover : null }, dt);
   if (running) {
     const silent = sound.ctx && sound.ctx.state !== 'running';
     hud.status({
       pullIndex: settings.pull, eyes: settings.eyes, focus: way, device, captured,
-      tip: silent && device === 'pad' ? t('hint.sound') : performance.now() < noTilt ? t('hint.tilt') : performance.now() < tipUntil ? t(`hint.eyes.${way}`) : '',
+      tip: silent && device === 'pad' ? t('hint.sound') : performance.now() < noTilt ? t('hint.tilt') : performance.now() < tipUntil && story() ? t(`hint.${story()}`) : '',
       lamp: range.pistol.fitted.light === 'none' ? null : settings.lamp,
     });
     if (settings.panel) fingerPanel.draw(range);

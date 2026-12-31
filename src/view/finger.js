@@ -1,5 +1,5 @@
 // Индикатор спуска: слева крючок и палец сбоку, справа усилие по ходу крючка.
-import { newtons, t } from '../words/index.js';
+import { showForce, t } from '../words/index.js';
 
 const STAGES = {
   away: '#a9a69d',
@@ -30,7 +30,7 @@ export class FingerPanel {
     const color = STAGES[id];
     this.stage.textContent = t(`stage.${id}`);
     this.stage.style.color = color;
-    this.force.textContent = newtons(trigger.force);
+    this.force.textContent = showForce(trigger.force);
 
     const dpr = window.devicePixelRatio;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;

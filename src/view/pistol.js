@@ -173,18 +173,21 @@ export function buildPistol(pistol, model, { skin, gear, finishes }) {
     gun,
     arms,
     reload,
+    cover: null, // стекло коллиматора, если оно заклеено
     port: new THREE.Vector3(...(pistol.body.port ?? [pistol.body.slideWidth / 2, -0.0105, -0.062])),
     // Ставит обвес из описания, собранного в src/sim/assemble.js.
     fit({ fitted, sights, body: { flashZ } }) {
       const show = (names, on) => names.forEach((name) => { const part = gun.getObjectByName(name); if (part) part.visible = on; });
       show(STOCK_SIGHTS, fitted.sight !== 'fiber');
       show(FIBER_SIGHTS, fitted.sight === 'fiber');
-      if (extra.dot) extra.dot.visible = fitted.sight === 'dot';
+      if (extra.dot) extra.dot.visible = sights.kind === 'dot';
       if (extra.dot?.visible && !extra.dot.userData.lens) {
         const lens = (extra.dot.userData.lens = makeLens(sights));
         lens.position.y = sights.height;
         extra.dot.add(lens);
       }
+      this.cover = sights.covered ? extra.dot.userData.lens : null;
+      extra.dot?.userData.lens?.cover(Boolean(sights.covered));
       if (extra.compensator) extra.compensator.visible = fitted.muzzle === 'compensator';
       jet.visible = fitted.muzzle === 'compensator';
       if (extra.light) extra.light.visible = fitted.light === 'light';

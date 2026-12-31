@@ -45,6 +45,14 @@ test('пять дистанций по пять выстрелов, и на ка
   }
 });
 
+test('в ярдах мишень встаёт на ярды, а не на метры', () => {
+  const { range, walk } = make();
+  walk.start(0.9144);
+  const run = shoot(range, walk);
+  assert.deepEqual(run.distances.map((d) => +(d / 0.9144).toFixed(6)), DISTANCES);
+  assert.deepEqual(run.stages.map((s) => s.distance), run.distances);
+});
+
 test('мишень едет, а не прыгает, и в едущую не выстрелить', () => {
   const { range, walk } = make();
   walk.start();

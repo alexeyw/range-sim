@@ -1,7 +1,7 @@
 // Картинка прицела в момент выстрела: как глаз видел мушку в прорези целика или точку в окне коллиматора.
 // Размеры настоящие, в миллиметрах на расстоянии целика. Мушка дальше него, поэтому кажется уже.
 const MM = 1000;
-const COLORS = { light: '#ddd8c9', rear: '#16181b', front: '#454b53', paint: '#efeee6', fiber: '#ff4326', body: '#24272c', glass: '#a9b8b4', dot: '#f3200c' };
+const COLORS = { light: '#ddd8c9', rear: '#16181b', front: '#454b53', paint: '#efeee6', fiber: '#ff4326', body: '#24272c', glass: '#a9b8b4', tape: '#3b3d3f', dot: '#f3200c' };
 
 // Что куда нарисовать. shot.seen — сдвиг верха мушки от середины прорези, shot.sight — точки от середины окна.
 export function sightPicture({ dot, seen, sight }, sights, eyeToRear) {
@@ -41,7 +41,7 @@ export function drawPicture(shot, sights, eyeToRear, { close = false, title = ''
     const { w, h } = p.window, r = 5.5;
     const pane = `M${-w / 2} ${h / 2}V${-h / 2 + r}q0-${r} ${r}-${r}H${w / 2 - r}q${r} 0 ${r} ${r}V${h / 2}z`;
     return svg('-20 -10 40 20', rect(-20, -10, 40, 20, COLORS.light)
-      + `<path fill="${COLORS.glass}" stroke="${COLORS.body}" stroke-width="2.4" d="${pane}"/>` + rect(-15, h / 2, 30, 4, COLORS.body)
+      + `<path fill="${sights.covered ? COLORS.tape : COLORS.glass}" stroke="${COLORS.body}" stroke-width="2.4" d="${pane}"/>` + rect(-15, h / 2, 30, 4, COLORS.body)
       + (p.dot ? disc(p.dot.x, -p.dot.y, 2, COLORS.dot, ' opacity=".25"') + disc(p.dot.x, -p.dot.y, 1.1, COLORS.dot) : ''));
   }
   const { notch, front, shrink } = p;

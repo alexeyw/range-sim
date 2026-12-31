@@ -34,7 +34,7 @@
     <div class="gauge"><span id="pull"></span><small id="pull-word"></small><i id="pull-steps"></i></div>
     <div class="gauge"><span id="air-text"></span><small data-t="breath"></small><b><i id="air"></i></b></div>
     <div class="gauge"><span id="eyes-text"></span><small id="eyes-word"></small></div>
-    <div class="gauge iron-only" id="focus"><span id="focus-text"></span><small data-t="focus.word"></small></div>
+    <div class="gauge gaze-only" id="focus"><span id="focus-text"></span><small data-t="focus.word"></small></div>
     <div class="gauge" id="lamp" hidden><span id="lamp-text"></span><small data-t="lamp"></small></div>
     <p id="hint"></p>
   </footer>
@@ -47,7 +47,7 @@
       <button type="button" data-act="x" data-t="touch.magazine"></button>
       <button type="button" data-act="b" data-t="touch.rest"></button>
       <button type="button" data-act="y" data-t="touch.eyes"></button>
-      <button type="button" data-act="a" class="iron-only" data-t="touch.focus"></button>
+      <button type="button" data-act="a" class="gaze-only" data-t="touch.focus"></button>
       <button type="button" data-act="up" class="lamp-only" data-t="lamp"></button>
     </nav>
     <button type="button" data-act="breath" data-t="breath"></button>
@@ -105,7 +105,10 @@
         </div>
         <label class="check touch-only"><input name="tilt" type="checkbox" form="settings"> <span data-t="tilt"></span></label>
         <p id="unlock" data-t="unlock"></p>
-        <label class="language"><span data-t="language"></span><select name="language" form="settings"></select></label>
+        <div class="language">
+          <label><span data-t="language"></span><select name="language" form="settings"></select></label>
+          <label><span data-t="units"></span><select name="units" form="settings"></select></label>
+        </div>
       </div>
       <div class="side">
         <div id="help">
@@ -124,7 +127,7 @@
             <dt data-t="key.breath"></dt><dd data-t="does.breath"></dd>
             <dt><kbd>R</kbd></dt><dd data-t="does.reload"></dd>
             <dt><kbd>E</kbd></dt><dd data-t="does.eyes"></dd>
-            <dt class="iron-only"><kbd>T</kbd></dt><dd class="iron-only" data-t="does.focus"></dd>
+            <dt class="gaze-only"><kbd>T</kbd></dt><dd class="iron-only" data-t="does.focus"></dd><dd class="cover-only" data-t="does.optic"></dd>
             <dt class="lamp-only"><kbd>F</kbd></dt><dd class="lamp-only" data-t="does.lamp"></dd>
             <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd data-t="does.rest"></dd>
             <dt data-t="key.scroll"></dt><dd data-t="does.tempo"></dd>
@@ -136,7 +139,7 @@
             <dt data-t="key.sticks"></dt><dd data-t="does.sticks"></dd>
             <dt>X</dt><dd data-t="does.reload"></dd>
             <dt>Y</dt><dd data-t="does.eyes"></dd>
-            <dt class="iron-only">A</dt><dd class="iron-only" data-t="does.focus"></dd>
+            <dt class="gaze-only">A</dt><dd class="iron-only" data-t="does.focus"></dd><dd class="cover-only" data-t="does.optic"></dd>
             <dt>B</dt><dd data-t="does.rest"></dd>
             <dt class="lamp-only" data-t="key.up"></dt><dd class="lamp-only" data-t="does.lamp"></dd>
             <dt>Menu</dt><dd data-t="does.menu"></dd>
@@ -157,6 +160,7 @@
         <label><span data-t="muzzle"></span><select name="muzzle"></select></label>
         <label><span data-t="light"></span><select name="light"></select></label>
         <label><span data-t="trigger"></span><select name="trigger"></select></label>
+        <p class="bare-only quiet" data-t="gear.bare"></p>
         <dl id="specs"></dl>
         <h2 data-t="shooter"></h2>
         <label class="wide"><span data-t="focus"></span><select name="focus"></select></label>

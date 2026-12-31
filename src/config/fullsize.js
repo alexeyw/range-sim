@@ -36,7 +36,7 @@ export const fullsize = {
   parts: { slide: [0.49, -0.016, -0.081], frame: [0.165, -0.055, -0.05], magazine: [0.29, -0.085, 0] },
 
   // Что на этот пистолет можно поставить и куда. Высота окна коллиматора — над штатной линией прицеливания.
-  slots: { sight: ['stock', 'fiber', 'dot'], muzzle: ['none', 'compensator'], light: ['none', 'light'], trigger: ['stock', 'sport'] },
+  slots: { sight: ['stock', 'fiber', 'dot', 'covered'], muzzle: ['none', 'compensator'], light: ['none', 'light'], trigger: ['stock', 'sport'] },
   mounts: { dot: -0.045, light: -0.152 }, // z окна коллиматора и середины фонаря [допущение]
   // Для анимации, как в assets/striker.py: куда из рукоятки выходит магазин и ось рычага задержки (y, z).
   works: { well: [0, -1, 0.405], stop: [-0.037, -0.074] },

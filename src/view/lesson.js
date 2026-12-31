@@ -72,8 +72,9 @@ export class Lesson {
 }
 
 // Что написать на карточке шага. blurred — игрок смотрит на мушку, и мишень от этого размыта;
-// value — куда попал последний выстрел.
-export function lessonCard({ step, early, progress }, { device, tilting, dot, blurred, value }) {
+// value — куда попал последний выстрел; borrowed — на какой дистанции висит учебный круг, если у игрока
+// выбрано другое.
+export function lessonCard({ step, early, progress }, { device, tilting, dot, blurred, value, borrowed }) {
   const n = STEPS.indexOf(step) + 1, all = STEPS.length - 1;
   const kind = step === 'sights' ? (dot ? 'dot' : 'iron') : step === 'result' ? 'text' : step === 'aim' && tilting ? 'tilt' : device;
   return {
@@ -81,7 +82,7 @@ export function lessonCard({ step, early, progress }, { device, tilting, dot, bl
     count: n > all ? '' : t('lesson.step', { n, all }),
     title: t(`lesson.${step}`),
     text: t(`lesson.${step}.${kind}`, { value }),
-    note: early ? t('lesson.early') : step === 'sights' && blurred ? t('lesson.blur') : '',
+    note: early ? t('lesson.early') : step === 'sights' && blurred ? t('lesson.blur') : step === 'aim' && borrowed ? t('lesson.borrowed', { distance: borrowed }) : '',
     skip: device === 'touch' ? '' : t(`lesson.skip.${device}`),
     progress,
   };

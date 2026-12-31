@@ -35,7 +35,7 @@ export function makeLens({ window: { width, height }, moa }) {
         vec2 edge = abs(at) / (0.5 * size);
         float tint = 0.13 + 0.10 * pow(max(edge.x, edge.y), 6.0);
         vec3 color = vec3(0.010, 0.022, 0.026) * tint + vec3(5.0, 0.10, 0.04) * (dot + halo) * glow;
-        gl_FragColor = vec4(color, max(tint, 0.9 * dot)); // диод ярче бумаги: за точкой её не видно
+        gl_FragColor = vec4(color, max(tint, 0.9 * dot * glow)); // диод ярче бумаги: за точкой её не видно
       }`,
     transparent: true,
     premultipliedAlpha: true,
@@ -47,6 +47,16 @@ export function makeLens({ window: { width, height }, moa }) {
   const shape = new THREE.Shape().moveTo(-w, -h).lineTo(w, -h).lineTo(w, h - r).quadraticCurveTo(w, h, w - r, h).lineTo(-w + r, h).quadraticCurveTo(-w, h, -w, h - r).closePath();
   const lens = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), material);
   lens.renderOrder = 2;
+  lens.userData = { width, height, corner: r, moa: moa * MOA };
+  // Заклейка спереди: тёмная матовая лента чуть шире окна.
+  const tape = new THREE.Mesh(new THREE.PlaneGeometry(width + 0.002, height + 0.002), new THREE.MeshStandardMaterial({ color: 0x1d1e1f, roughness: 0.95 }));
+  tape.position.z = -0.0086;
+  lens.add(tape);
+  // Точку на заклейке дорисовывает глаз (eye.js): лента размыта, а точка поверх неё резкая.
+  lens.cover = (on) => {
+    tape.visible = on;
+    material.uniforms.glow.value = on ? 0 : 1;
+  };
   return lens;
 }
 

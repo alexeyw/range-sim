@@ -1,10 +1,10 @@
 import { explain } from '../sim/analysis.js';
 import { PULL_TIMES } from '../config/shooter.js';
-import { meters, millimeters, number, seconds, t } from '../words/index.js';
+import { showDistance, showSize, number, seconds, t } from '../words/index.js';
 import { drawFace } from './face.js';
 import { write } from './keys.js';
 import { drawPicture } from './picture.js';
-import { headline, walkTable } from './walk.js';
+import { headline, walkName, walkTable } from './walk.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,7 +14,7 @@ const verdict = (shot) => {
   const { cause, size, to } = explain(shot);
   return cause ? t('verdict', { cause: t(`cause.${cause}`), shift: shift(size, to) }) : t('clean');
 };
-const shift = (size, to, digits) => t('shift', { size: millimeters(Math.abs(size), digits), to: t(`to.${to}`) });
+const shift = (size, to, digits) => t('shift', { size: showSize(Math.abs(size), digits), to: t(`to.${to}`) });
 const astray = (shot) => shot.value !== shot.best; // не в лучшей зоне
 // Где стояла мушка или точка, словами и картинкой.
 const offset = ({ sight, dot, n }) => t(dot ? 'offset.dot' : 'offset.iron', { shot: n, ...apart(sight, dot ? 1 : 2) });
@@ -82,7 +82,7 @@ function plot(canvas, { target, ammo, shots, plates }, chosen) {
 // Главная строка результата и вторая, потише. У пластин важны упавшие и время.
 function result({ target, plates, runs, summary: s }) {
   if (target.kind !== 'plates') {
-    return [t('score', s), s.hits > 1 ? t('spread', { size: millimeters(s.spread) }) : ''];
+    return [t('score', s), s.hits > 1 ? t('spread', { size: showSize(s.spread) }) : ''];
   }
   const all = plates.items.length;
   const best = runs.length ? t('best.run', { time: seconds(Math.min(...runs), 2) }) : '';
@@ -134,7 +134,7 @@ export class Hud {
     $('last-sight').innerHTML = last ? picture(range, last, true) : '';
     $('last-cause').textContent = last ? verdict(last) : t('no.shots');
     const [main, more] = result(range);
-    $('sum').textContent = range.shots.length ? main : meters(range.goal);
+    $('sum').textContent = range.shots.length ? main : showDistance(range.goal);
     $('group').textContent = more;
   }
 
@@ -168,7 +168,7 @@ export class Hud {
       : device === 'mouse' && !captured && first && shots.length < 2 ? t('hint.uncaptured')
       : shots.length < 2 && range.trigger.double && !range.trigger.hammer ? t('hint.double')
       : taught || device === 'touch' && !first ? ''
-      : t(`hint.${device}.${first ? 'first' : range.pistol.sights.kind === 'dot' ? 'idle' : 'iron'}`));
+      : t(`hint.${device}.${first ? 'first' : range.pistol.sights.kind === 'dot' && !range.pistol.sights.covered ? 'idle' : 'iron'}`));
   }
 
   console() {
@@ -181,18 +181,18 @@ export class Hud {
     const [main, more] = result(shown);
     const mode = this.mode();
     const run = runs?.find(({ stages }) => stages.includes(stage));
-    $('console-title').textContent = run ? headline(run) : shots.length ? main : t(mode === 'walk' ? 'walk' : 'title');
+    $('console-title').textContent = run ? headline(run) : shots.length ? main : mode === 'walk' ? walkName() : t('title');
     $('walk').innerHTML = run ? walkTable(runs, run, stage) : '';
     document.body.classList.toggle('newcomer', mode === 'new');
     $('go').textContent = t(mode === 'new' ? 'learn' : range.shots.length || mode !== 'free' ? 'resume' : 'start');
     $('other').textContent = t({ new: 'shoot', lesson: 'learn.stop', walk: 'walk.stop', free: 'learn.again' }[mode]);
     $('fresh').hidden = !range.shots.length || mode === 'walk';
     $('drill').hidden = mode !== 'free';
-    $('drill').textContent = t(this.again ? `walk.again.${this.again}` : 'walk');
+    $('drill').textContent = this.again ? t(`walk.again.${this.again}`) : walkName();
 
     const lines = [];
     if (shots.length) {
-      lines.push([t('shots', { n: s.count, distance: meters(shown.distance) }), more].filter(Boolean).join(' · '));
+      lines.push([t('shots', { n: s.count, distance: showDistance(shown.distance) }), more].filter(Boolean).join(' · '));
       if (s.center && !shown.plates) lines.push(t('center', apart(s.center)));
     }
     $('results').replaceChildren(...lines.map((t) => Object.assign(document.createElement('p'), { textContent: t })));

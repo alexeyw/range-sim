@@ -115,19 +115,21 @@ output { color: var(--ink); }
 h2 { grid-column: 1 / -1; font-size: 14px; line-height: 1.3; font-weight: 600; color: var(--ink); }
 form label + h2, form dl + h2 { margin-top: 8px; }
 .wide { grid-column: span 2; }
+form .quiet { grid-column: 1 / -1; margin: 0; line-height: 1.35; }
 #specs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; align-items: start; gap: 0 14px; font-size: 12px; }
 #specs div { display: flex; flex-direction: column; }
 #specs dd { order: -1; }
 #specs dt { color: var(--quiet); }
 #specs dd { font-size: 15px; font-variant-numeric: tabular-nums; }
-body:not(.with-lamp) .lamp-only, body:not(.with-dot) .dot-only, body.with-dot .iron-only, body:not(.with-hammer) .hammer-only, body:not(.wide-target) .plates-only { display: none; }
+body:not(.with-lamp) .lamp-only, body:not(.with-dot) .dot-only, body.with-dot .iron-only, body.with-dot:not(.with-cover) .gaze-only, body:not(.with-cover) .cover-only, body:not(.with-hammer) .hammer-only, body:not(.bare) .bare-only, body:not(.wide-target) .plates-only { display: none; }
 input:disabled { opacity: 0.4; }
 /* Строка, которую выбрала крестовина контроллера. */
 body.by-pad form label.on { color: var(--ink); outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .check { display: flex; gap: 6px; align-items: center; color: var(--ink); }
 .check input { accent-color: var(--accent); }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.language { display: block; margin-top: 18px; max-width: 200px; font-size: 13px; color: var(--quiet); }
+.language label { flex: 1 1 152px; }
+.language { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 18px; max-width: 320px; font-size: 13px; color: var(--quiet); }
 button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 1px solid transparent; background: var(--accent); color: #1b1509; cursor: pointer; }
 button.plain { background: none; border-color: var(--edge); color: var(--ink); }
 button:hover { filter: brightness(1.1); }
@@ -211,6 +213,7 @@ body.by-touch #status .gauge:nth-child(3) { display: block; left: calc(8px + env
 body.by-touch #status .gauge:nth-child(3) > :is(span, small) { display: none; }
 body.by-touch #status .gauge b { margin: 0; width: 76px; }
 body.handheld #hint { margin: 0; max-width: 92vw; text-align: center; font-size: 13px; }
+body.by-touch[data-lesson=aim] #hint { display: none; } /* до спуска ещё не дошли, а место нужно карточке */
 body.handheld #console { padding: 0; background: rgb(10 11 13 / 0.75); }
 body.handheld .sheet { border-radius: 0; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
 body.handheld #shots { max-height: none; }
@@ -257,6 +260,8 @@ body.handheld select { font-size: 16px; } /* мельче — и iPhone приб
   body.handheld.newcomer .sheet { min-height: 100%; }
   body.handheld #status { inset: calc(8px + env(safe-area-inset-top)) 0 auto; }
   body.handheld #hint { max-width: 40vw; }
+  /* В обучении слева от подсказки стоит «Пропустить». */
+  body.handheld[data-lesson]:not([data-lesson=walk]) #status { left: calc(342px + env(safe-area-inset-left)); right: calc(124px + env(safe-area-inset-right)); }
   body.handheld #monitor { width: 108px; }
   body.handheld #finger, body.handheld.wide-target #finger { zoom: 0.62; left: auto; right: 30%; top: auto; bottom: 14px; }
   body.by-touch #status .gauge:nth-child(1) { top: auto; bottom: 10px; }
