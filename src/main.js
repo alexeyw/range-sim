@@ -122,7 +122,8 @@ const tilt = new Tilt();
 const hands = handheld ? 'touch' : 'mouse'; // чем управляют без контроллера
 let device = hands; // чем управляли последним: mouse, touch или pad
 range.on((type, data) => {
-  if (device === 'pad' && !(type === 'wall' && resistance.on)) pad.rumble(type); // в настоящую стенку палец упирается сам
+  // С упором стенку палец чувствует сам, а возврат щёлкает в самом курке.
+  if (device === 'pad' && !(resistance.on && (type === 'wall' || type === 'reset' && resistance.click()))) pad.rumble(type);
   if (device === 'touch') buzz(type);
   lesson.hear(type, range.body.holding);
   if (type === 'shot') {

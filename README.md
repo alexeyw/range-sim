@@ -63,7 +63,7 @@ With the pistol lowered, the left button changes the magazine and the right one 
 
 These are the Xbox names. With a DualSense connected, the game shows its own signs instead.
 
-A DualSense can also push back. Tick "Trigger resistance" in the menu and pick the controller in the browser's window: R2 then stops at the wall and gives way when the shot breaks. Each pistol has its own wall, a lighter trigger pushes back less, and the first shot of the hammer-fired pistol is long and heavy. The controller has eight steps of strength and its maker gives no newtons, so you can compare the pistols with each other but not with a real trigger. This works in Chrome, Edge and Opera on a computer. It is written from public descriptions of the controller and **has not been tried on a real one yet**.
+A DualSense can also push back. Tick "Trigger resistance" in the menu and pick the controller in the browser's window: R2 then stops at the wall, gives way when the shot breaks and clicks at the reset. The sport trigger pushes back less than the factory one. On the hammer-fired pistol the first shot is long and heavy, and after it the wall comes earlier. The other three pistols feel the same. The controller has eight steps of strength and its maker gives no newtons, so you can compare the pistols with each other but not with a real trigger. This works in Chrome, Edge and Opera on a computer. It is written from public descriptions of the controller. One player has tried it on a real DualSense over a cable and felt the take-up, the wall and the break. **The click at the reset and Bluetooth have not been confirmed yet**.
 
 | Phone | |
 | --- | --- |

@@ -31,6 +31,20 @@ export function slope(strengths) {
   return effect(0x21, zones & 255, zones >> 8, forces & 255, (forces >> 8) & 255, (forces >> 16) & 255, forces >> 24);
 }
 
+// Курок дрожит под пальцем одинаково на всём ходу.
+export function pulse(strength, hertz) {
+  const bytes = slope(Array(10).fill(strength));
+  bytes[0] = 0x26;
+  bytes[9] = hertz;
+  return bytes;
+}
+
+// Возврат: спуск снова взведён, и в палец отдаёт маленький щелчок. Щёлкаем самим курком: вибрацию браузера
+// DualSense получает не везде. В Chrome 159 для Windows её нет (raw_input_gamepad_device_win.cc,
+// SupportsVibration). Сила, частота и длина — на глаз. [допущение]
+export const CLICK = pulse(6, 30);
+export const CLICK_MS = 40;
+
 // Ступеней всего восемь, и ньютонов производитель не называет: сравнивать пистолеты между собой можно,
 // а равнять с настоящим спуском нельзя. [допущение]
 const STEP = 26 / 6; // Н на ступень для стенки: обычному спуску — шестая
@@ -109,6 +123,8 @@ export class Resistance {
   #sent = null;
   #turn = 0;
   #seen = 0;
+  #clicking = null; // таймер щелчка
+  #deaf = false; // пока курок дрожит, контроллер говорит о дрожи, а не о стенке
 
   constructor(hid = globalThis.navigator?.hid) {
     this.hid = hid;
@@ -157,6 +173,8 @@ export class Resistance {
 
   #forget() {
     this.device?.removeEventListener('inputreport', this.#listen);
+    this.#hush();
+    this.#deaf = false;
     Object.assign(this, { device: null, feel: null, stage: 0, trusted: false });
     this.changed();
   }
@@ -170,6 +188,9 @@ export class Resistance {
   hear(stage, value) {
     const { feel } = this;
     if (!feel?.steps) return;
+    // После щелчка ждём, пока контроллер скажет «до стенки»: до этого слова ещё о дрожи.
+    if (this.#deaf && (this.#clicking || stage)) return;
+    this.#deaf = false;
     const near = (x) => Math.abs(value - x) < 0.2;
     if (stage !== this.stage) {
       if (stage === 1 && this.stage === 0 && near(feel.wall)) this.#seen = 1;
@@ -180,11 +201,35 @@ export class Resistance {
     if (!stage || !this.trusted && value < TOUCH) this.#seen = 0;
   }
 
-  // Что поставить на курок; null — ничего. Шлёт, только когда поменялось.
+  // Что поставить на курок; null — ничего.
   set(feel) {
     if (!this.device) return;
-    const bytes = feel?.effect ?? FREE;
     this.feel = feel;
+    if (feel && this.#clicking) return; // щелчок доиграет, и стенка вернётся сама
+    this.#hush();
+    this.#send(feel?.effect ?? FREE);
+  }
+
+  // Щёлкнуть в палец. false — щёлкать нечем: упора сейчас нет.
+  click() {
+    if (!this.device || !this.feel) return false;
+    this.#hush();
+    this.#send(CLICK);
+    this.#deaf = true;
+    this.#clicking = setTimeout(() => {
+      this.#clicking = null;
+      this.set(this.feel);
+    }, CLICK_MS);
+    return true;
+  }
+
+  #hush() {
+    clearTimeout(this.#clicking);
+    this.#clicking = null;
+  }
+
+  // Шлём, только когда поменялось.
+  #send(bytes) {
     if (this.#sent && same(bytes, this.#sent)) return;
     this.#sent = bytes;
     this.#seen = 0;
@@ -198,7 +243,7 @@ export class Resistance {
     const { feel } = this;
     if (!feel) return squeezeAt(value);
     const position = squeezeBy(feel, value);
-    if (!this.trusted || !feel.steps) return position;
+    if (!this.trusted || this.#deaf || !feel.steps) return position;
     if (this.stage === 2) return 1.08; // дожат: палец проскочил вперёд вместе с курком
     return this.stage === 1 ? clamp(position, feel.share, 0.995) : Math.min(position, feel.share * 0.99);
   }

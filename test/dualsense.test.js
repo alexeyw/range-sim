@@ -8,7 +8,7 @@ import { shooter } from '../src/config/shooter.js';
 import { targets } from '../src/config/targets.js';
 import { assemble } from '../src/sim/assemble.js';
 import { Range } from '../src/sim/range.js';
-import { feelNow, feelOf, FREE, isDualSense, report, Resistance, slope, squeezeBy, wall } from '../src/view/dualsense.js';
+import { CLICK, CLICK_MS, feelNow, feelOf, FREE, isDualSense, pulse, report, Resistance, slope, squeezeBy, wall } from '../src/view/dualsense.js';
 import { squeezeAt } from '../src/view/gamepad.js';
 
 const list = (bytes) => [...bytes];
@@ -23,6 +23,8 @@ test('байты эффектов', () => {
   assert.deepEqual(list(slope(Array(10).fill(8))), [0x21, 0xff, 0x03, 0xff, 0xff, 0xff, 0x3f, 0, 0, 0, 0]);
   // Сила 1 пишется нулём, поэтому зону выдаёт только маска.
   assert.deepEqual(list(slope([0, 1, 3, 0, 0, 0, 0, 0, 0, 0])), [0x21, 0x06, 0x00, 0x80, 0x00, 0, 0, 0, 0, 0, 0]);
+  // Дрожь: те же зоны, частота в девятом байте. Сила 6 — десять раз по 0b101.
+  assert.deepEqual(list(pulse(6, 30)), [0x26, 0xff, 0x03, 0x6d, 0xdb, 0xb6, 0x2d, 0, 0, 30, 0]);
 });
 
 test('отчёт по проводу трогает только правый курок', () => {
@@ -98,13 +100,18 @@ function fake({ bluetooth = false, breaks = 0.8, starts = 0.62, broken = false }
     async sendReport(id, data) { sent.push({ id, mode: data[bluetooth ? 12 : 10] }); },
   };
   let stage = 0;
+  let trembles = 0; // сколько отчётов подряд контроллер ещё говорит о дрожи
   device.move = (value) => {
+    device.value = value;
+    if (sent.at(-1)?.mode === 0x26) trembles = 3;
+    else if (trembles) trembles--;
+    device.trembles = trembles > 0;
     if (value < starts) stage = 0;
     else if (value >= breaks) stage = 2;
     else if (stage < 2) stage = 1;
     const at = bluetooth ? 1 : 0, bytes = new Uint8Array(bluetooth ? 77 : 63);
     bytes[5 + at] = Math.round(value * 255);
-    bytes[41 + at] = broken ? 0x50 : stage << 4;
+    bytes[41 + at] = broken ? 0x50 : trembles ? 0x10 : stage << 4;
     heard.inputreport?.({ reportId: bluetooth ? 0x31 : 1, data: new DataView(bytes.buffer) });
   };
   return device;
@@ -127,7 +134,7 @@ function browser(device, { allowed = false, clicked = true } = {}) {
 
 const line = (pistol = assemble(pistols.fullsize, {})) => new Range({ pistol, ammo: fmj124, target: targets.issf25, shooter, seed: 3 });
 // Рука тянет курок до value и отпускает; отдаёт положения курка, на которых случились срыв и возврат.
-function pull(range, resistance, device, to = 1, rate = 1.2) {
+function pull(range, resistance, device, to = 1, rate = 1.2, each = () => {}) {
   const at = {};
   range.on((type) => { at[type] ??= v; });
   let v = 0;
@@ -139,6 +146,7 @@ function pull(range, resistance, device, to = 1, rate = 1.2) {
       resistance.set(feelNow(range));
       range.squeeze(resistance.squeeze(v));
       range.advance(dt);
+      each(dt * 1000);
     }
   };
   go(rate * dt, to);
@@ -208,6 +216,77 @@ test('курок тугой, только когда есть чем стрел�
   assert.equal(device.sent.at(-1).mode, 0x05, 'выключили');
   assert.equal(resistance.on, false);
   assert.equal(resistance.squeeze(0.9), squeezeAt(0.9));
+});
+
+test('на возврате курок щёлкает один раз, и стенка возвращается', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const bluetooth of [false, true]) for (const name of ['fullsize', 'hammerfired']) {
+    const [starts, breaks] = name === 'fullsize' ? [0.62, 0.79] : [0.52, 0.74];
+    const device = fake({ bluetooth, starts, breaks }), resistance = new Resistance(browser(device));
+    await resistance.open(true);
+    const range = line(assemble(pistols[name], {}));
+    const heard = [];
+    range.on((type) => {
+      if (['wall', 'break', 'reset'].includes(type)) heard.push(type);
+      if (type === 'reset') assert.ok(resistance.click());
+    });
+    let checked = 0;
+    const each = (ms) => {
+      if (device.trembles) checked++, assert.equal(resistance.squeeze(device.value), squeezeBy(resistance.feel, device.value), 'дрожь двинула палец');
+      t.mock.timers.tick(ms);
+    };
+    for (let i = 0; i < 4; i++) pull(range, resistance, device, 1, 1.2, each);
+    assert.equal(range.shots.length, 4, name);
+    assert.deepEqual(heard, Array(4).fill(['wall', 'break', 'reset']).flat(), 'дрожь не принята за стенку');
+    assert.ok(checked > 20 && resistance.trusted);
+    // У куркового стенка впервые появляется после первого выстрела.
+    const first = name === 'hammerfired' ? [0x21, 0x25] : [0x25];
+    assert.deepEqual(device.sent.map((s) => s.mode), [...first, ...Array(4).fill([0x26, 0x25]).flat()], name);
+  }
+});
+
+test('быстрый второй выстрел: палец пошёл назад раньше, чем курок отщёлкал', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const device = fake({ breaks: 0.79 }), resistance = new Resistance(browser(device));
+  await resistance.open(true);
+  const range = line();
+  pull(range, resistance, device); // контроллеру поверили
+  let v = 0, step = 0.02, clicked = false;
+  range.on((type) => { if (type === 'reset') clicked = resistance.click(), step = 0.04; });
+  for (let i = 0; i < 400 && range.shots.length < 3; i++) {
+    v = Math.min(1, v + step);
+    if (v === 1) step = -0.01;
+    device.move(v);
+    resistance.set(feelNow(range));
+    range.squeeze(resistance.squeeze(v));
+    range.advance(1 / 240);
+    t.mock.timers.tick(1000 / 240);
+  }
+  assert.ok(clicked);
+  assert.equal(range.shots.length, 3);
+});
+
+test('щелчок обрывается, если упор пропал, и без упора не щёлкает', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const device = fake(), resistance = new Resistance(browser(device));
+  assert.equal(resistance.click(), false, 'контроллера нет');
+  await resistance.open(true);
+  assert.equal(resistance.click(), false, 'упора нет');
+  const feel = feelNow(line());
+  resistance.set(feel);
+  assert.ok(resistance.click());
+  resistance.set(feel);
+  assert.deepEqual(device.sent.map((s) => s.mode), [0x25, 0x26], 'стенка щелчок не перебивает');
+  resistance.set(null);
+  assert.equal(device.sent.at(-1).mode, 0x05, 'меню открыли посреди щелчка');
+  t.mock.timers.tick(CLICK_MS * 2);
+  assert.equal(device.sent.length, 3, 'потом ничего не приходит');
+  resistance.set(feel);
+  resistance.click();
+  await resistance.close();
+  t.mock.timers.tick(CLICK_MS * 2);
+  assert.equal(device.sent.at(-1).mode, 0x05, 'выключили посреди щелчка');
+  assert.equal(CLICK[0], 0x26);
 });
 
 test('пистолет с курком: первый выстрел самовзводом, дальше стенка', async () => {
