@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { handheld } from './handheld.js';
+import { shares } from './twoeyes.js';
 
 // Зрение стрелка.
 //
@@ -9,7 +10,9 @@ import { handheld } from './handheld.js';
 // Два глаза: оба сведены на точку, куда смотрит стрелок. Она видна одинаково, а всё, что
 // ближе или дальше, у второго глаза сдвинуто — поэтому двоится. Смотришь на мушку —
 // двоится мишень; смотришь на мишень — двоится пистолет. Образ неведущего глаза мозг
-// приглушает, но не убирает совсем.
+// приглушает, но не убирает совсем, у кого насколько. Каким бы сильным он ни был, свой пистолет от него
+// не бледнеет: там, где один глаз видит руки, а другой даль, берут верх руки. Поэтому вместе с картинкой
+// размывается и отметка, где пистолет и руки.
 //
 // Заклеенный коллиматор: ведущий глаз видит в окне только ровную ленту и точку на ней. Где одному глазу
 // показывать нечего, мозг берёт картинку другого, и точка ложится на мишень. Стоит свести глаза на самом
@@ -24,39 +27,49 @@ const fragment = /* glsl */ `
   uniform sampler2D tColor;
   uniform sampler2D tDepth;
   uniform sampler2D tDraft;
+  uniform sampler2D tHand;
   uniform sampler2D tSecond;
+  uniform sampler2D tSecondHand;
   uniform vec2 pixel;
-  uniform float near, far, focus, blur, maxRadius, second;
+  uniform float near, far, focus, blur, maxRadius;
+  uniform vec3 second; // доля второго глаза: поверх своего пистолета, где оба видят одно и то же, на месте второго пистолета
   // Заклеенное окно: cover — насколько прямо в него смотрят, place — где оно на экране, toWindow — из
   // экрана в метры окна; dotAt — где точка, dotSize — её радиус и размытие, точек экрана.
   uniform sampler2D tCrisp;
-  uniform float cover, crisp, corner, edge, dotLight, takesOver;
+  uniform float cover, behindCover, crisp, corner, edge, dotLight;
   uniform mat2 toWindow;
   uniform vec2 place, halfWindow, dotAt, dotSize;
   varying vec2 vUv;
+  #ifdef DRAFT
+    layout(location = 0) out vec4 picture;
+    layout(location = 1) out vec4 hand;
+  #endif
 
   // Блик от вспышки бывает ярче, чем вмещает снимок: ограничиваем, иначе он испортит соседей.
   // Размер копии задаём сами: внутри ветвлений видеокарта выбирает его наугад и рисует пунктир.
-  vec3 light(vec2 uv, float copy) { return min(textureLod(tColor, uv, copy).rgb, vec3(30.0)); }
   float diopters(vec2 uv) {
     float d = texture2D(tDepth, uv).r;
     return (far - d * (far - near)) / (near * far);
   }
+  // Цвет точки и отметка, пистолет ли это с руками: всё, что ближе полутора метров, — да, дальше трёх — нет.
+  vec4 light(vec2 uv, float copy, float dpt) {
+    return vec4(min(textureLod(tColor, uv, copy).rgb, vec3(30.0)), smoothstep(0.33, 0.67, dpt));
+  }
   float radius(float dpt) { return min(abs(focus - dpt) * blur, maxRadius); }
   float share(float r) { return 1.0 / max(r * r, 0.5); }
 
-  // Цвет после размытия; в nearest и widest — наименьший и наибольший кружок поблизости.
+  // Цвет и отметка после размытия; в nearest и widest — наименьший и наибольший кружок поблизости.
   // start = TAPS — только плотный набор: рядом нет ничего сильно размытого.
-  vec3 gather(int start, out float nearest, out float widest) {
+  vec4 gather(int start, out float nearest, out float widest) {
     float here = diopters(vUv);
     float hereRadius = radius(here);
     nearest = widest = hereRadius;
     float w = share(hereRadius);
-    vec3 sum = light(vUv, 0.0) * w;
+    vec4 sum = light(vUv, 0.0, here) * w;
     float total = w;
-    vec3 closeSum = vec3(0.0); // то, что ближе этой точки и размыто поверх неё
+    vec4 closeSum = vec4(0.0); // то, что ближе этой точки и размыто поверх неё
     float close = 0.0;
-    vec3 openSum = vec3(0.0); // то, что дальше и просвечивает сквозь размытый край
+    vec4 openSum = vec4(0.0); // то, что дальше и просвечивает сквозь размытый край
     float open = 0.0, openTotal = 0.0;
     // Широкий набор точек ловит большие кружки, плотный — маленькие: иначе у почти резких
     // краёв в кружок попадает то одна точка, то ни одной, и край рябит.
@@ -81,7 +94,7 @@ const fragment = /* glsl */ `
       if (behind) thereRadius = hereRadius;
       if ((thereRadius <= FINE) != fine) continue;
       float k = (fine ? fineCell : cell) * share(thereRadius) * smoothstep(-soft, soft, thereRadius - r);
-      vec3 color = light(uv, fine ? 0.0 : copy);
+      vec4 color = light(uv, fine ? 0.0 : copy, there);
       if (there > here + 0.02) {
         closeSum += color * k;
         close += k;
@@ -98,7 +111,7 @@ const fragment = /* glsl */ `
         total += k;
       }
     }
-    vec3 result = sum / total;
+    vec4 result = sum / total;
     if (openTotal > 0.0) result = mix(openSum / openTotal, result, total / (total + open));
     if (close > 0.0) result = mix(result, closeSum / close, min(close, 1.0));
     return result;
@@ -121,23 +134,26 @@ const fragment = /* glsl */ `
   void main() {
     float nearest, widest;
     #ifdef DRAFT
-      vec3 color = gather(0, nearest, widest);
+      vec4 color = gather(0, nearest, widest);
+      hand = vec4(color.a);
       // Пометка для полного размера: -2 — всё вокруг резкое, -1 — размыто слегка.
-      gl_FragColor = vec4(color, widest < 0.6 ? -2.0 : widest < FINE ? -1.0 : nearest);
+      picture = vec4(color.rgb, widest < 0.6 ? -2.0 : widest < FINE ? -1.0 : nearest);
     #else
       vec4 draft = texture2D(tDraft, vUv);
-      vec3 color;
-      if (draft.a > ${HALF_IS_ENOUGH.toFixed(1)}) color = draft.rgb;
-      else if (draft.a < -1.99) color = light(vUv, 0.0);
-      else color = gather(draft.a < -0.99 ? TAPS : 0, nearest, widest);
-      if (second > 0.0) {
+      vec4 mine;
+      if (draft.a > ${HALF_IS_ENOUGH.toFixed(1)}) mine = vec4(draft.rgb, texture2D(tHand, vUv).r);
+      else if (draft.a < -1.99) mine = light(vUv, 0.0, diopters(vUv));
+      else mine = gather(draft.a < -0.99 ? TAPS : 0, nearest, widest);
+      vec3 color = mine.rgb;
+      if (second.y > 0.0) {
         // Корень примерно соответствует яркости, как её видит глаз: без него слабый
         // светлый образ на тёмном фоне выглядел бы почти настоящим.
         vec3 other = texture2D(tSecond, vUv).rgb;
-        float share = second;
+        float hisHand = texture2D(tSecondHand, vUv).r;
+        float share = mix(mix(second.y, second.z, hisHand), mix(second.x, second.y, hisHand), mine.a);
         if (cover > 0.0) {
           float window = cover * inWindow();
-          share = mix(second, 1.0 - pow(1.0 - second, takesOver), window);
+          share = mix(share, behindCover, window);
           other = mix(other, min(textureLod(tCrisp, vUv, 0.0).rgb, vec3(30.0)), window * crisp);
         }
         vec3 seen = mix(sqrt(max(color, 0.0)), sqrt(max(other, 0.0)), share);
@@ -156,27 +172,31 @@ const fragment = /* glsl */ `
 function makeRetina(camera, taps) {
   const frame = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   frame.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
-  const draft = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  const draft = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, count: 2 });
+  const hand = draft.textures[1]; // где пистолет и руки: хватает одного байта
+  hand.type = THREE.UnsignedByteType;
+  hand.format = THREE.RedFormat;
   const value = (v) => ({ value: v });
   const uniforms = {
-    tColor: value(frame.texture), tDepth: value(frame.depthTexture), tSecond: value(null),
+    tColor: value(frame.texture), tDepth: value(frame.depthTexture), tSecond: value(null), tSecondHand: value(null),
     pixel: value(new THREE.Vector2()), near: value(camera.near), far: value(camera.far),
-    focus: value(0.1), blur: value(0), maxRadius: value(1), second: value(0),
-    tCrisp: value(null), cover: value(0), crisp: value(0), corner: value(0), edge: value(1), dotLight: value(0), takesOver: value(1), toWindow: value(new THREE.Matrix2()),
+    focus: value(0.1), blur: value(0), maxRadius: value(1), second: value(new THREE.Vector3()),
+    tCrisp: value(null), cover: value(0), behindCover: value(0), crisp: value(0), corner: value(0), edge: value(1), dotLight: value(0), toWindow: value(new THREE.Matrix2()),
     place: value(new THREE.Vector2()), halfWindow: value(new THREE.Vector2()), dotAt: value(new THREE.Vector2()), dotSize: value(new THREE.Vector2(1, 0)),
   };
-  const pass = (defines, own) => new THREE.ShaderMaterial({
+  const pass = (defines, own, more) => new THREE.ShaderMaterial({
     defines: { TAPS: taps, FINE_TAPS: 32, FINE: '4.0', ...defines },
     uniforms: { ...uniforms, ...own },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: fragment,
     depthTest: false,
     depthWrite: false,
+    ...more,
   });
   // В полном размере считается только узкая полоса у краёв, зато там мало точек сразу видно:
   // край идёт полосками. Поэтому точек втрое больше.
   // Черновик не читает сам себя: такую петлю WebGL запрещает.
-  return { frame, draft, uniforms, drafting: pass({ DRAFT: '' }), final: pass({ TAPS: taps * 3 }, { tDraft: value(draft.texture) }), width: 4 };
+  return { frame, draft, uniforms, drafting: pass({ DRAFT: '' }, {}, { glslVersion: THREE.GLSL3 }), final: pass({ TAPS: taps * 3 }, { tDraft: value(draft.texture), tHand: value(hand) }), width: 4 };
 }
 
 export class Eye {
@@ -193,9 +213,8 @@ export class Eye {
     this.main = makeRetina(this.camera, handheld ? 28 : 64);
     // Второй образ приглушён: ему хватает половинного размера и одного черновика.
     this.other = makeRetina(this.camera, handheld ? 16 : 32);
-    this.main.uniforms.tSecond.value = this.other.draft.texture;
+    [this.main.uniforms.tSecond.value, this.main.uniforms.tSecondHand.value] = this.other.draft.textures;
     this.main.uniforms.tCrisp.value = this.other.frame.texture;
-    this.main.uniforms.takesOver.value = params.takesOver;
     this.covered = false; // смотрят через заклеенный коллиматор
 
     this.screen = new THREE.Scene();
@@ -238,7 +257,7 @@ export class Eye {
   // focus — на какой дальности резко, диоптрии; converge — на какой сведены глаза, диоптрии: там
   // предмет не двоится. Обычно это одно и то же. at — точка, на которую глаза сведены; fov — угол обзора
   // по ширине, градусы; eyes — 'one', 'right' или 'left' (какой глаз ведущий);
-  // ghost — насколько заметен образ второго глаза, от 0 до 1; cover — заклеенное стекло прицела, если оно есть.
+  // ghost — насколько заметен образ второго глаза: 0 — не виден, 1 — так же силён, как образ ведущего; cover — заклеенное стекло прицела, если оно есть.
   render(scene, { focus, converge = focus, at, fov, eyes, ghost, cover = null }, dt) {
     if (this.covered !== Boolean(cover)) {
       this.covered = Boolean(cover);
@@ -265,7 +284,9 @@ export class Eye {
       this.#aimSecond(at);
       this.#capture(scene, this.secondCamera, this.other, halfWidth);
     }
-    this.main.uniforms.second.value = both ? ghost * this.openness : 0;
+    const { mine, same, his } = shares(ghost, this.p.through);
+    this.main.uniforms.second.value.set(mine, same, his).multiplyScalar(both ? this.openness : 0);
+    this.main.uniforms.behindCover.value = both ? 1 - (1 - ghost * this.openness) ** this.p.takesOver : 0;
     this.#lookInto(cover, halfWidth);
     this.#pass(this.main.final, null);
   }

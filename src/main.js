@@ -26,6 +26,7 @@ import { loadSounds, Sound } from './view/sound.js';
 import { buildTarget } from './view/target.js';
 import { Tilt } from './view/tilt.js';
 import { buzz, Touch } from './view/touch.js';
+import { ALIKE, trueSide } from './view/twoeyes.js';
 import { walkCard } from './view/walk.js';
 import { button, customary, LANGUAGES, measure, nameButtons, number, percent, preferred, showDistance, showForce, showMass, speak, t, yard, YARD } from './words/index.js';
 
@@ -454,7 +455,13 @@ let leading = settings.eyes === 'left' ? 'left' : 'right';
 let tipUntil = 0; // до какого момента показывать, почему двоится
 const explained = new Set(); // про какой взгляд уже рассказали: переводят его часто, каждый раз повторять незачем
 const covered = () => Boolean(range.pistol.sights.covered);
-const story = () => (covered() ? `cover.${settings.eyes === 'one' ? 'one' : gazing()}` : settings.eyes === 'one' ? null : `eyes.${gazing()}`);
+const story = () => {
+  if (covered()) return `cover.${settings.eyes === 'one' ? 'one' : gazing()}`;
+  if (settings.eyes === 'one') return null;
+  if (settings.ghost < ALIKE) return `eyes.${gazing()}`;
+  const near = gazing() === 'front'; // глаза сведены на мушке, и двоится мишень
+  return `alike.${near ? 'target' : 'pistol'}.${trueSide(settings.eyes, near)}`;
+};
 const explainEyes = () => {
   tipUntil = story() ? performance.now() + 10000 : 0;
   explained.add(story());

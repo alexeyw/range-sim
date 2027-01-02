@@ -62,6 +62,7 @@ test('каждый ключ нужен, и каждый нужный есть', 
   add('focus', ['front', 'target', 'split', 'optic']);
   add('eyes', ['one', 'right', 'left']);
   add('hint.eyes', ['front', 'target', 'split']);
+  for (const thing of ['pistol', 'target']) add(`hint.alike.${thing}`, ['left', 'right']);
   add('hint.cover', ['target', 'optic', 'one']);
   add('stage', [...read('src/view/finger.js').match(/STAGES = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]));
   for (const device of ['mouse', 'pad', 'touch']) add(`hint.${device}`, ['lowered', 'empty', 'first']);

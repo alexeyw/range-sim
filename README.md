@@ -24,7 +24,7 @@ The full-auto pistol is there for fun, not for practice. It looks like the full-
 
 **The screen flickers during a burst.** I kept the muzzle flash dim there, but if flashing light is dangerous for you, leave this pistol alone.
 
-You can shoot with one eye closed or both open. With both open you see double, as in real life: focus on the front sight and the target splits in two.
+You can shoot with one eye closed or both open. With both open you see double, as in real life: focus on the front sight and the target splits in two. How strong the second image is differs from person to person, so there is a slider for it: 20% is a faint ghost, 100% makes both equally solid. From 70% up a hint tells you which one to aim with.
 
 You can move your focus from the front sight to the target and back between shots, or while you press. The one you look at is sharp, the other is blurred. With both eyes open there is a third way, picked in the menu: the eyes stay on the target while the front sight is sharp. The target is blurred but single, and the pistol splits in two.
 
